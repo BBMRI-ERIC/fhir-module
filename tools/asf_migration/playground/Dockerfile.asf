@@ -1,0 +1,22 @@
+# Image for the a-small-fire leg of the asf_vs_module playground.
+#
+# It bakes a pinned a-small-fire checkout and its dependencies into the image,
+# so the playground does not need a local clone and does not reinstall the
+# requirements on every run. a-small-fire needs Python 3.10/3.11 because
+# pydantic v1 (pulled in by fhir.resources) does not work on 3.13+.
+FROM python:3.11-slim
+
+ARG ASF_REPO=https://github.com/bbdataeng/a-small-fire.git
+# Empty means "use the repository's default branch" (currently version4).
+ARG ASF_REF=
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN git clone "$ASF_REPO" /asf \
+    && if [ -n "$ASF_REF" ]; then git -C /asf checkout "$ASF_REF"; fi
+
+RUN pip install --no-cache-dir -r /asf/requirements.txt
+
+WORKDIR /asf

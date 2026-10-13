@@ -1,0 +1,17 @@
+# Image for the module/conversion/comparison legs of the asf_vs_module
+# playground.
+#
+# a-small-fire pins fhirclient==4.1.0 while miabis-on-fhir (used by the module)
+# needs fhirclient>=4.2.1, so the two tools cannot share one environment and
+# therefore live in separate images.
+#
+# Built from the repository root so that requirements.txt is available. The
+# module code itself is bind-mounted at run time (see run_playground.sh), so
+# editing the working tree does not require a rebuild unless requirements.txt
+# changes.
+FROM python:3.11-slim
+
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
+
+WORKDIR /module

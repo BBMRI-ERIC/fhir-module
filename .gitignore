@@ -25,6 +25,7 @@
 hs_err_pid*
 /test/integration/.pytest_cache/
 __pycache__/
+.venv/
 .coverage
 .idea/
 coverage.xml

@@ -1,0 +1,52 @@
+# Synthetic ASF site with localised column names / value vocabulary.
+field_mappings:
+  SAMPLE_ID: Probe_ID
+  PATIENT_ID: Spender_ID
+  SEX: Geschlecht
+  BIRTH_DATE: Geburtsdatum
+  DIAGNOSIS_DONOR_AGE: Diagnosealter
+  DIAGNOSIS: ICD10
+  DIAGNOSIS2: /
+  DIAGNOSIS_DATE: Diagnosedatum
+  SAMPLING_DATE: Entnahmedatum
+  MATERIAL_TYPE: Material
+  STORAGE_TEMPERATURE: Lagertemperatur
+
+value_mappings:
+  SEX:
+    Male: male
+    Female: female
+    Undifferentiated: undifferentiated
+    Unknown: unknown
+
+  MATERIAL_TYPE:
+    Any: Irgendwas
+    Buffy Coat: Buffy Coat
+    cDNA / mRNA: RNA
+    Cell lines: [Zellen, ZELLE]
+    DNA: Erbgut
+    Feces: Kot
+    microRNA: RNA
+    Nasal swab: Nasentupfer
+    Not available: NA
+    Other: Sonstige
+    Pathogen: Erreger
+    Peripheral blood cells: Periphere Blutzellen
+    Plasma: Plasma
+    RNA: RNA
+    Saliva: Speichel
+    Serum: Serum
+    Throat swab: Rachentupfer
+    Tissue (frozen): [Gewebe]
+    Tissue (paraffin preserved): [FFPE]
+    Tissue (stained sections/slides): Gefaerbte Schnitte
+    Urine: Urin
+    Whole Blood: Vollblut
+
+  STORAGE_TEMPERATURE:
+    Room temperature: Raumtemperatur
+    Liquid Nitrogen: Fluessigstickstoff
+    Other: Sonstige
+    -60°C to -80°C: [Tiefkuehl]
+    -18°C to -35°C: [Gefrierschrank]
+    2°C to 10°C: [Kuehlschrank]

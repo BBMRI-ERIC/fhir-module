@@ -1,0 +1,55 @@
+# Synthetic biobank/collection metadata for the "asf_vs_module" playground.
+# "a small fire" reads this file from its working directory to build the
+# Organization resources and to place the Specimen custodian reference.
+
+BBMRI_STRUCTURE_DEFINITION_URL: "https://fhir.bbmri.de/StructureDefinition"
+
+# URL of the local server (a-small-fire reads the lowercase key `server_url`,
+# so this is only used for `fullUrl` generation and is empty by default).
+SERVER_URL: "https://localhost/bbmri-localdatamanagement/fhir"
+
+# ---------------------------- Biobank Info --------------------------------- #
+
+BIOBANK_ID: SYNTH
+BIOBANK_DIRECTORY_ID: bbmri-eric:ID:SYNTH
+BIOBANK_NAME: Synthetic Research Biobank
+BIOBANK_ALIAS: [SYNTH-BB]
+BIOBANK_DESCRIPTION: >-
+  Synthetic biobank used only for comparing the FHIR produced by a small fire
+  with the FHIR produced by the FHIR module.
+BIOBANK_JURIDICALPERSON: Synthetic Legal Entity
+BIOBANK_CITY: Nowhere
+BIOBANK_LINE: []
+BIOBANK_POSTAL_CODE:
+BIOBANK_COUNTRY: XX
+
+# -------------------------------- Contact Info ----------------------------- #
+
+DIRECTOR_FAMILY_NAME: Director
+DIRECTOR_GIVEN_NAME: [Dee]
+DIRECTOR_PREFIX_NAME: [Dr]
+DIRECTOR_PHONE:
+DIRECTOR_EMAIL: director@example.org
+
+CONTACT_FAMILY_NAME: Contact
+CONTACT_GIVEN_NAME: [Cee]
+CONTACT_PREFIX_NAME: []
+CONTACT_PHONE:
+CONTACT_EMAIL: contact@example.org
+CONTACT_ADD_CITY: Nowhere
+CONTACT_ADD_LINE: []
+CONTACT_ADD_POSTAL_CODE:
+CONTACT_ADD_COUNTRY: XX
+
+# -------------------------------- Collection Info -------------------------- #
+
+# Short collection id. a-small-fire uses this as the Specimen custodian:
+# Organization/<COLLECTION_ID>.
+COLLECTION_ID: NND
+COLLECTION_DIRECTORY_ID: bbmri-eric:ID:SYNTH:collection:0001
+COLLECTION_NAME: Synthetic Collection
+COLLECTION_ALIAS: SYNTH-COLL
+COLLECTION_DESCRIPTION: >-
+  Synthetic collection used only for the asf_vs_module playground.
+COLLECTION_TYPE_CODE: SAMPLE
+DATA_CATEGORY_CODE: BIOLOGICAL_SAMPLES
