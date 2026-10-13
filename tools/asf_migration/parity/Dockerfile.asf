@@ -1,7 +1,7 @@
-# Image for the a-small-fire leg of the asf_vs_module playground.
+# Image for the a-small-fire leg of the asf_vs_module parity harness.
 #
 # It bakes a pinned a-small-fire checkout and its dependencies into the image,
-# so the playground does not need a local clone and does not reinstall the
+# so the parity harness does not need a local clone and does not reinstall the
 # requirements on every run. a-small-fire needs Python 3.10/3.11 because
 # pydantic v1 (pulled in by fhir.resources) does not work on 3.13+.
 FROM python:3.11-slim

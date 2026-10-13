@@ -1,4 +1,4 @@
-# Synthetic ASF site configuration used by the "asf_vs_module" playground.
+# Synthetic ASF site configuration used by the "asf_vs_module" parity harness.
 # This mirrors the shape of a real site: the keys of `field_mappings` are
 # MIABIS CDM fields, the values are the columns present in the site export;
 # the keys of each `value_mappings` entry are CDM values and the values are

@@ -1,5 +1,5 @@
 # Edge-case site used by the migration tests. It deliberately combines shapes the
-# synthetic playground sites do not exercise and that the module cannot represent
+# synthetic parity sites do not exercise and that the module cannot represent
 # exactly like a small fire:
 #   * DIAGNOSIS_DATE is absent ("/"), so a small fire falls back to SAMPLING_DATE;
 #   * the SEX value map uses localised, non-parseable values ("weiblich");

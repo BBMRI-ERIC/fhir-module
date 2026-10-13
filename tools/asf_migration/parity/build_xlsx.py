@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Convert the playground CSV into the Excel workbook that a-small-fire reads.
+"""Convert a site's CSV into the Excel workbook that a-small-fire reads.
 
 This script requires ``openpyxl`` and is normally executed *inside* the
 ``python:3.11`` container started by ``run_asf.sh`` (a-small-fire already depends

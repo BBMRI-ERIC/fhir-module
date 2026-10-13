@@ -1,4 +1,4 @@
-# asf_vs_module playground
+# asf_vs_module parity harness
 
 A small, self-contained harness that answers the question:
 
@@ -31,8 +31,8 @@ environment. They therefore live in two small images:
 
 | Image | Built from | Context | Contents |
 | --- | --- | --- | --- |
-| `fhir-module-asf-playground` | `Dockerfile.asf` | this directory | Python 3.11 + a pinned a-small-fire checkout and its deps |
-| `fhir-module-playground` | `Dockerfile.module` | repo root | Python 3.11 + the module's `requirements.txt` |
+| `fhir-module-asf-parity` | `Dockerfile.asf` | this directory | Python 3.11 + a pinned a-small-fire checkout and its deps |
+| `fhir-module-parity` | `Dockerfile.module` | repo root | Python 3.11 + the module's `requirements.txt` |
 
 Both are built automatically on first use; the module code itself is
 bind-mounted, so local edits take effect without rebuilding (only a change to
@@ -52,7 +52,7 @@ Each site is a self-contained directory under `sites/`:
 | `run_asf.sh` | Runs a-small-fire in the `Dockerfile.asf` image for one site |
 | `run_module.py` | Runs the FHIR module conversion in-process (no Blaze needed) |
 | `compare.py` | Field-level comparison + exit code |
-| `run_playground.sh` | Orchestrates all of the above over one or more sites |
+| `run_parity.sh` | Orchestrates all of the above over one or more sites |
 
 `run_module.py` and `compare.py` are executed inside the module image; each
 site's `records.csv`, `mapping_config.yml` and `biobank_config.yaml` are read
@@ -70,10 +70,10 @@ directly from `sites/<site>/`. All generated output is written under
 ## Quick start
 
 ```shell
-cd tools/asf_migration/playground
-bash run_playground.sh            # run every site under sites/
-bash run_playground.sh synthetic_site synthetic_site_large   # run selected sites
-bash run_playground.sh --list     # list available sites
+cd tools/asf_migration/parity
+bash run_parity.sh            # run every site under sites/
+bash run_parity.sh synthetic_site synthetic_site_large   # run selected sites
+bash run_parity.sh --list     # list available sites
 ```
 
 For each site the expected tail is:
@@ -93,7 +93,7 @@ command exits non-zero if any site differs.
 To exercise only the module legs (skip a-small-fire), run:
 
 ```shell
-bash run_playground.sh --no-asf
+bash run_parity.sh --no-asf
 ```
 
 ## The site corpus
@@ -135,18 +135,18 @@ cannot read.
 ## Running the pieces by hand
 
 ```shell
-cd tools/asf_migration/playground
+cd tools/asf_migration/parity
 
 # build the module image once (context is the repository root)
-docker build -f Dockerfile.module -t fhir-module-playground ../../..
+docker build -f Dockerfile.module -t fhir-module-parity ../../..
 
 # run any module-side step inside it (host paths are under /module)
 docker run --rm -v "$(cd ../../.. && pwd)":/module -w /module --user "$(id -u):$(id -g)" \
-    fhir-module-playground python /module/tools/asf_migration/playground/run_module.py \
-    --module-config /module/tools/asf_migration/playground/build/synthetic_site/module_config/shared_config.json \
-    --data-dir /module/tools/asf_migration/playground/sites/synthetic_site \
+    fhir-module-parity python /module/tools/asf_migration/parity/run_module.py \
+    --module-config /module/tools/asf_migration/parity/build/synthetic_site/module_config/shared_config.json \
+    --data-dir /module/tools/asf_migration/parity/sites/synthetic_site \
     --custodian-id NND \
-    --output /module/tools/asf_migration/playground/build/synthetic_site/module_fhir/resources.json
+    --output /module/tools/asf_migration/parity/build/synthetic_site/module_fhir/resources.json
 
 # a-small-fire for one site (builds its own image on first use)
 SITE=synthetic_site ./run_asf.sh
@@ -183,7 +183,7 @@ when one of the two outputs is missing.
   changing `requirements.txt`.
 - **Organizations are not compared.** ASF builds the biobank/collection
   `Organization` resources from `biobank_config.yaml`; the module builds them
-  from its JSON collection/biobank files. The playground focuses on the clinical
+  from its JSON collection/biobank files. The parity harness focuses on the clinical
   resources derived from the record data.
 - **`Specimen.status`** is set to `available` by a-small-fire and omitted by the
   module; it is treated as a known cosmetic difference and not compared.
@@ -194,11 +194,27 @@ when one of the two outputs is missing.
   value map, but a-small-fire's default output is bbmri.de, so the MIABIS leg is
   not part of this comparison.
 
+## Using your own data
+
+To run a real ASF site (or a user-supplied dataset) without committing it here,
+point `SITES_DIR` at a directory of site folders:
+
+```shell
+SITES_DIR=/path/to/my-sites bash run_parity.sh --no-asf
+```
+
+Each subdirectory must look like a corpus site (`records.csv`,
+`mapping_config.yml`, `biobank_config.yaml`, optional `site.env`); paths are
+resolved against `SITES_DIR` on the host and mounted read-only at `/sites` in
+the containers. Use `--no-asf` when there is no a-small-fire baseline to compare
+against — the module legs still run and write `build/<site>/`. Directories named
+`sites/local-*/` are git-ignored if you prefer to keep ad-hoc data in the repo.
+
 ## Adding a site
 
 Copy an existing directory under `sites/` (e.g. `synthetic_site`) and adapt
 `records.csv` (its header must match the local columns named in
 `mapping_config.yml`), `mapping_config.yml` and `biobank_config.yaml`; add a
 `site.env` only if the site needs a different separator, file type or extra
-convert flags. `bash run_playground.sh <name>` then picks it up; no code changes
+convert flags. `bash run_parity.sh <name>` then picks it up; no code changes
 are required.
