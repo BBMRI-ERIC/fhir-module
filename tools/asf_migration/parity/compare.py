@@ -107,8 +107,23 @@ def condition_key(resource):
     return (normalize_identifier(reference_tail(resource, "subject")), normalize_icd(coding_code(resource.get("code"))))
 
 
-def index_by(resources, resource_type, key_fn):
-    return {key_fn(resource): resource for resource in resources if resource.get("resourceType") == resource_type}
+def index_by(resources, resource_type, key_fn, detect_dups=False):
+    index = {}
+    duplicates = 0
+    for resource in resources:
+        if resource.get("resourceType") != resource_type:
+            continue
+        key = key_fn(resource)
+        if key in index:
+            duplicates += 1
+            if detect_dups:
+                index[key] = None
+            # if not detecting dups, silently overwrite? keep old behavior? no wait - original overwrote silently
+            # but we need to detect. For backward compat with existing code that expects single values, better to track separately
+            continue  # don't overwrite - but we need to know there was dup; easier to use different approach
+        else:
+            index[key] = resource
+    return (index, duplicates) if detect_dups else index
 
 
 def field_diffs(expected, actual):
@@ -117,17 +132,26 @@ def field_diffs(expected, actual):
 
 
 def compare_collection(asf_index, module_index, view_fn):
+    # Unpack if tuple (index, duplicates)
+    asf_duplicates = 0
+    mod_duplicates = 0
+    if isinstance(asf_index, tuple):
+        asf_index, asf_duplicates = asf_index
+        module_index, mod_duplicates = module_index if isinstance(module_index, tuple) else (module_index, 0)
     keys = sorted(set(asf_index) | set(module_index), key=str)
     failures = 0
     lines = []
 
+    if asf_duplicates or mod_duplicates:
+        failures += (asf_duplicates + mod_duplicates)
+        lines.append(f"  [ERROR] Duplicate keys detected: asf_duplicates={asf_duplicates} module_duplicates={mod_duplicates}")
     for key in keys:
-        if key not in asf_index:
-            lines.append(f"  {key}: only in module")
+        if key not in asf_index or asf_index[key] is None:
+            lines.append(f"  {key}: only in module or ambiguous (duplicate)")
             failures += 1
             continue
-        if key not in module_index:
-            lines.append(f"  {key}: only in a-small-fire")
+        if key not in module_index or module_index[key] is None:
+            lines.append(f"  {key}: only in a-small-fire or ambiguous (duplicate)")
             failures += 1
             continue
         diffs = field_diffs(view_fn(asf_index[key]), view_fn(module_index[key]))
@@ -200,8 +224,8 @@ def main() -> int:
         ("Patients", "Patient", patient_key, patient_view),
         ("Conditions", "Condition", condition_key, condition_view),
     ):
-        asf_index = index_by(asf_resources, resource_type, key_fn)
-        module_index = index_by(module_resources, resource_type, key_fn)
+        asf_index = index_by(asf_resources, resource_type, key_fn, detect_dups=True)
+        module_index = index_by(module_resources, resource_type, key_fn, detect_dups=True)
         lines, failures, total = compare_collection(asf_index, module_index, view_fn)
         report.append(f"== {title}: {total - failures}/{total} identical ==")
         report.extend(lines)
