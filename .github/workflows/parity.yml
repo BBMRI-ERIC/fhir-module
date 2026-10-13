@@ -10,9 +10,9 @@ jobs:
     name: ASF vs module parity
     runs-on: ubuntu-latest
     env:
-      # Pin to a known good a-small-fire ref for deterministic CI runs.
+      # Pin to a known good a-small-fire ref (version4 branch at time of pinning).
       # Bump deliberately and document in README when upgrading.
-      ASF_REF: ""
+      ASF_REF: "f9869777d5f4c10c8e77363ebdf61e2fc9823697"
 
     steps:
       - name: Check out Git repository
