@@ -107,7 +107,9 @@ The datasets use each site's *local* column names and values (e.g. material type
 `FFPE`, storage temperature `-80`). Genders must remain values the module can
 parse directly (single-character `M`/`F`/`O`/`U` or enum names such as
 `male`/`female`/`unknown`) because the migration does not generate a gender
-value map.
+value map: the converter warns about any `SEX` value it cannot parse (and fails
+under `--strict`). The same applies to a mapped `DIAGNOSIS2`, which the module
+cannot read.
 
 ## What each step does
 

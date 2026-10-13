@@ -82,24 +82,64 @@ def _without_empty(mapping: dict) -> dict:
     return {key: value for key, value in mapping.items() if value is not None}
 
 
+_GENDER_ABBREVIATIONS = {"M", "F", "O", "U"}
+_GENDER_ENUM_NAMES = {"MALE", "FEMALE", "OTHER", "UNKNOWN"}
+
+
+def _module_can_parse_gender(value) -> bool:
+    """Whether the module can parse ``value`` directly.
+
+    The module reads donor gender from the raw input column (single-character abbreviation or a
+    MIABIS/Module enum name); unlike a small fire it has no gender value map.
+    """
+    text = str(value).strip()
+    if len(text) == 1:
+        return text.upper() in _GENDER_ABBREVIATIONS
+    return text.upper() in _GENDER_ENUM_NAMES
+
+
 def build_parsing_map(mapping: AsfMappingConfig, collection_attribute: str | None,
-                      report: ConversionReport) -> dict:
+                      report: ConversionReport, strict: bool = False) -> dict:
     """Translate ASF ``field_mappings`` into the module's parsing map."""
     if not mapping.local_column("PATIENT_ID"):
         report.error("Required ASF field 'PATIENT_ID' is not mapped in field_mappings.")
     if not mapping.local_column("SAMPLE_ID"):
         report.error("Required ASF field 'SAMPLE_ID' is not mapped in field_mappings.")
 
+    # a small fire falls back to the sampling date when DIAGNOSIS_DATE is absent; reproduce that.
+    sampling_column = mapping.local_column("SAMPLING_DATE")
+    diagnosis_date_column = mapping.local_column("DIAGNOSIS_DATE")
+    diagnosis_date_defaulted = diagnosis_date_column is None and sampling_column is not None
+    if diagnosis_date_defaulted:
+        diagnosis_date_column = sampling_column
+        report.note(
+            "ASF defaults a missing DIAGNOSIS_DATE to SAMPLING_DATE; 'diagnosis_date' is mapped to "
+            f"'{sampling_column}' to reproduce that."
+        )
+
     for cdm_field in ("PATIENT_ID", "SEX", "BIRTH_DATE", "SAMPLE_ID", "MATERIAL_TYPE",
                       "DIAGNOSIS", "DIAGNOSIS_DATE", "SAMPLING_DATE", "STORAGE_TEMPERATURE"):
-        if mapping.local_column(cdm_field) is None:
+        if mapping.local_column(cdm_field) is None and not (
+                cdm_field == "DIAGNOSIS_DATE" and diagnosis_date_column is not None):
             report.warn(f"ASF field '{cdm_field}' has no input column; the value will be absent.")
 
     if mapping.local_column("DIAGNOSIS2"):
-        report.note(
-            "ASF 'DIAGNOSIS2' is ignored: the module extracts multiple ICD-10 codes from the "
-            "single 'diagnosis' column."
+        (report.error if strict else report.warn)(
+            "ASF 'DIAGNOSIS2' cannot be migrated: the module extracts multiple ICD-10 codes from "
+            "the single 'diagnosis' column but does not read a second diagnosis column. Merge the "
+            "codes into the 'diagnosis' column or pre-process the data."
         )
+
+    unparseable_gender = [value for value in mapping.local_values_for("SEX")
+                          if not _module_can_parse_gender(value)]
+    if unparseable_gender:
+        (report.error if strict else report.warn)(
+            "ASF value_mappings translate the SEX column, but the module parses gender directly "
+            "and has no gender value map; these input values would become UNKNOWN: "
+            + ", ".join(repr(value) for value in unparseable_gender)
+            + ". Use M/F/O/U or the enum names male/female/other/unknown."
+        )
+
     if mapping.local_column("DIAGNOSIS_DONOR_AGE"):
         report.note(
             "ASF 'DIAGNOSIS_DONOR_AGE' is ignored: MIABIS-on-FHIR 1.4.0 has no age-at-diagnosis slot."
@@ -113,7 +153,7 @@ def build_parsing_map(mapping: AsfMappingConfig, collection_attribute: str | Non
         "diagnosis": mapping.local_column("DIAGNOSIS"),
         "storage_temperature": mapping.local_column("STORAGE_TEMPERATURE"),
         "collection_date": mapping.local_column("SAMPLING_DATE"),
-        "diagnosis_date": mapping.local_column("DIAGNOSIS_DATE"),
+        "diagnosis_date": diagnosis_date_column,
         "collection": collection_attribute,
     }
     donor_map = {
@@ -124,7 +164,7 @@ def build_parsing_map(mapping: AsfMappingConfig, collection_attribute: str | Non
     condition_map = {
         "icd-10_code": mapping.local_column("DIAGNOSIS"),
         "patient_id": mapping.local_column("PATIENT_ID"),
-        "diagnosis_date": mapping.local_column("DIAGNOSIS_DATE"),
+        "diagnosis_date": diagnosis_date_column,
     }
 
     return {
@@ -161,12 +201,14 @@ def build_miabis_material_type_map(mapping: AsfMappingConfig, crosswalk: Crosswa
                                            C.DETAILED_MATERIAL_TYPE_CODES, C.FALLBACK_MATERIAL_TYPE,
                                            "MIABIS sample material type", report, strict)
         for local_value in local_values:
-            if local_value in result and result[local_value] != target:
-                report.warn(
+            if local_value not in result:
+                result[local_value] = target
+            elif result[local_value] != target:
+                (report.error if strict else report.warn)(
                     f"Input material type '{local_value}' was mapped to both '{result[local_value]}' "
-                    f"and '{target}'; keeping '{target}'."
+                    f"and '{target}'; keeping the first "
+                    f"('{result[local_value]}') to match a small fire."
                 )
-            result[local_value] = target
     if not result:
         report.warn("No material type value mappings were found; the MIABIS material type map is empty.")
     return result
@@ -181,12 +223,14 @@ def build_bbmri_material_type_map(mapping: AsfMappingConfig, crosswalk: Crosswal
                                            BC.BBMRI_MATERIAL_TYPE_CODES, BC.FALLBACK_MATERIAL_TYPE,
                                            "bbmri.de material type", report, strict)
         for local_value in local_values:
-            if local_value in result and result[local_value] != target:
-                report.warn(
+            if local_value not in result:
+                result[local_value] = target
+            elif result[local_value] != target:
+                (report.error if strict else report.warn)(
                     f"Input material type '{local_value}' was mapped to both '{result[local_value]}' "
-                    f"and '{target}'; keeping '{target}'."
+                    f"and '{target}'; keeping the first "
+                    f"('{result[local_value]}') to match a small fire."
                 )
-            result[local_value] = target
     if not result:
         report.warn("No material type value mappings were found; the bbmri.de material type map is empty.")
     return result
@@ -201,12 +245,14 @@ def build_miabis_storage_temperature_map(mapping: AsfMappingConfig, crosswalk: C
                                            C.STORAGE_TEMPERATURE_CODES, C.FALLBACK_STORAGE_TEMPERATURE,
                                            "MIABIS storage temperature", report, strict)
         for local_value in local_values:
-            if local_value in result and result[local_value] != target:
-                report.warn(
+            if local_value not in result:
+                result[local_value] = target
+            elif result[local_value] != target:
+                (report.error if strict else report.warn)(
                     f"Input storage temperature '{local_value}' was mapped to both '{result[local_value]}' "
-                    f"and '{target}'; keeping '{target}'."
+                    f"and '{target}'; keeping the first "
+                    f"('{result[local_value]}') to match a small fire."
                 )
-            result[local_value] = target
     if not result:
         report.warn("No storage temperature value mappings were found; the storage temperature map is empty.")
     return result
@@ -221,12 +267,14 @@ def build_bbmri_storage_temperature_map(mapping: AsfMappingConfig, crosswalk: Cr
                                            BC.BBMRI_STORAGE_TEMPERATURE_CODES, BC.FALLBACK_STORAGE_TEMPERATURE,
                                            "bbmri.de storage temperature", report, strict)
         for local_value in local_values:
-            if local_value in result and result[local_value] != target:
-                report.warn(
+            if local_value not in result:
+                result[local_value] = target
+            elif result[local_value] != target:
+                (report.error if strict else report.warn)(
                     f"Input storage temperature '{local_value}' was mapped to both '{result[local_value]}' "
-                    f"and '{target}'; keeping '{target}'."
+                    f"and '{target}'; keeping the first "
+                    f"('{result[local_value]}') to match a small fire."
                 )
-            result[local_value] = target
     if not result:
         report.warn("No storage temperature value mappings were found; the bbmri.de storage map is empty.")
     return result
@@ -313,9 +361,14 @@ def build_collection(config: AsfBiobankConfig, material_types: list[str], report
     }
 
 
-def build_collections(config: AsfBiobankConfig, material_types: list[str], report: ConversionReport) -> list[dict]:
-    """Build the full ``default_sample_collection.json`` list: ASF's single collection."""
-    primary_id = config.get("COLLECTION_DIRECTORY_ID")
+def build_collections(config: AsfBiobankConfig, material_types: list[str], report: ConversionReport,
+                      identifier: str | None = None) -> list[dict]:
+    """Build the full ``default_sample_collection.json`` list: ASF's single collection.
+
+    ``identifier`` must be the same resolved collection id used for ``type_to_collection_map.json``
+    (i.e. honouring ``--collection-id``); when omitted the ASF ``COLLECTION_DIRECTORY_ID`` is used.
+    """
+    primary_id = identifier or config.get("COLLECTION_DIRECTORY_ID")
     return [build_collection(config, material_types, report, identifier=primary_id)]
 
 

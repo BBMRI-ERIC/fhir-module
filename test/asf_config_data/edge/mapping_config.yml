@@ -1,0 +1,32 @@
+# Edge-case site used by the migration tests. It deliberately combines shapes the
+# synthetic playground sites do not exercise and that the module cannot represent
+# exactly like a small fire:
+#   * DIAGNOSIS_DATE is absent ("/"), so a small fire falls back to SAMPLING_DATE;
+#   * the SEX value map uses localised, non-parseable values ("weiblich");
+#   * a second diagnosis column (DIAGNOSIS2) is mapped;
+#   * one local material value (GEMEINSAM) is mapped to two CDM values (DNA, RNA).
+field_mappings:
+  SAMPLE_ID: Probe
+  PATIENT_ID: Spender
+  SEX: Geschlecht
+  BIRTH_DATE: Geburtsdatum
+  DIAGNOSIS: ICD10
+  DIAGNOSIS2: ICD10_Zweit
+  DIAGNOSIS_DATE: /
+  SAMPLING_DATE: Entnahme
+  MATERIAL_TYPE: Material
+  STORAGE_TEMPERATURE: Lager
+
+value_mappings:
+  SEX:
+    Male: m
+    Female: weiblich
+
+  MATERIAL_TYPE:
+    DNA: [DNA, GEMEINSAM]
+    RNA: [RNA, GEMEINSAM]
+    Whole Blood: Vollblut
+
+  STORAGE_TEMPERATURE:
+    -60°C to -80°C: [Tiefkuehl]
+    Room temperature: RT
