@@ -149,18 +149,8 @@ keeps the first too and reports the collision (a warning, or an error under `--s
 harness that migrates synthetic ASF sites with this tool, runs both a small fire and this module over
 each site's checked-in data, and compares the resulting `Patient`, `Condition` and `Specimen` resources
 field by field. It is the quickest way to confirm that a converted config yields the same FHIR as the
-original ASF deployment. A small corpus under `playground/sites/` covers different column layouts,
-value mappings, separators and dataset sizes.
-
-```shell
-cd tools/asf_migration/playground
-bash run_playground.sh                       # all sites
-bash run_playground.sh synthetic_site_large  # one site
-```
-
-The whole harness runs in Docker (two small images: one for a small fire, whose pydantic v1 pin needs
-Python 3.10/3.11, and one for the module, whose `fhirclient` requirement conflicts with ASF's), so Docker
-is the only prerequisite; `--no-asf` exercises only the module legs.
+original ASF deployment. See the README for how to run it, the `--no-asf` module-only mode, and the
+comparison's boundaries.
 
 ## Tests
 
