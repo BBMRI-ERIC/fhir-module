@@ -10,8 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from tools.asf_migration import bbmri_constants as BC
-from tools.asf_migration import miabis_constants as C
+from tools.asf_migration import bbmri_constants, miabis_constants
 from tools.asf_migration.asf_config import AsfBiobankConfig, AsfMappingConfig, Crosswalk
 
 PLACEHOLDER_STRING = ""
@@ -34,6 +33,10 @@ class ConversionReport:
 
     def warn(self, message: str) -> None:
         self.warnings.append(message)
+
+    def problem(self, message: str, strict: bool = False) -> None:
+        """Record a recoverable problem as an error under ``strict``, otherwise a warning."""
+        (self.error if strict else self.warn)(message)
 
     def note(self, message: str) -> None:
         self.notes.append(message)
@@ -124,20 +127,22 @@ def build_parsing_map(mapping: AsfMappingConfig, collection_attribute: str | Non
             report.warn(f"ASF field '{cdm_field}' has no input column; the value will be absent.")
 
     if mapping.local_column("DIAGNOSIS2"):
-        (report.error if strict else report.warn)(
+        report.problem(
             "ASF 'DIAGNOSIS2' cannot be migrated: the module extracts multiple ICD-10 codes from "
             "the single 'diagnosis' column but does not read a second diagnosis column. Merge the "
-            "codes into the 'diagnosis' column or pre-process the data."
+            "codes into the 'diagnosis' column or pre-process the data.",
+            strict,
         )
 
     unparseable_gender = [value for value in mapping.local_values_for("SEX")
                           if not _module_can_parse_gender(value)]
     if unparseable_gender:
-        (report.error if strict else report.warn)(
+        report.problem(
             "ASF value_mappings translate the SEX column, but the module parses gender directly "
             "and has no gender value map; these input values would become UNKNOWN: "
             + ", ".join(repr(value) for value in unparseable_gender)
-            + ". Use M/F/O/U or the enum names male/female/other/unknown."
+            + ". Use M/F/O/U or the enum names male/female/other/unknown.",
+            strict,
         )
 
     if mapping.local_column("DIAGNOSIS_DONOR_AGE"):
@@ -181,103 +186,94 @@ def _resolve_crosswalk_target(crosswalk: dict, cdm_value: str, valid_codes: list
                               kind: str, report: ConversionReport, strict: bool) -> str:
     target = crosswalk.get(cdm_value)
     if target is None:
-        message = f"No crosswalk entry for {kind} '{cdm_value}'; using '{fallback}'."
-        (report.error if strict else report.warn)(message)
+        report.problem(f"No crosswalk entry for {kind} '{cdm_value}'; using '{fallback}'.", strict)
         return fallback
     if target not in valid_codes:
-        message = (f"Crosswalk {kind} '{cdm_value}' -> '{target}' is not a valid MIABIS value; using "
-                   f"'{fallback}'. Valid codes: {', '.join(sorted(valid_codes))}")
-        (report.error if strict else report.warn)(message)
+        report.problem(
+            f"Crosswalk {kind} '{cdm_value}' -> '{target}' is not a valid MIABIS value; using "
+            f"'{fallback}'. Valid codes: {', '.join(sorted(valid_codes))}",
+            strict,
+        )
         return fallback
     return target
+
+
+def _invert_value_map(mapping: AsfMappingConfig, cdm_field: str, resolve_target, kind: str,
+                      empty_message: str, report: ConversionReport, strict: bool = False) -> dict:
+    """Invert one ASF CDM value mapping into a ``local value -> target code`` map.
+
+    ``resolve_target`` translates a CDM value (e.g. ``DNA``) to its target code. When several CDM
+    values expand to the same local value, the first mapping wins, matching a small fire.
+    """
+    result: dict[str, str] = {}
+    for cdm_value, local_values in mapping.values_for(cdm_field).items():
+        target = resolve_target(cdm_value)
+        for local_value in local_values:
+            if local_value not in result:
+                result[local_value] = target
+            elif result[local_value] != target:
+                report.problem(
+                    f"Input {kind} '{local_value}' was mapped to both '{result[local_value]}' "
+                    f"and '{target}'; keeping the first "
+                    f"('{result[local_value]}') to match a small fire.",
+                    strict,
+                )
+    if not result:
+        report.warn(empty_message)
+    return result
 
 
 def build_miabis_material_type_map(mapping: AsfMappingConfig, crosswalk: Crosswalk,
                                    report: ConversionReport, strict: bool = False) -> dict:
     """Invert ASF material-type value mappings and translate to MIABIS-on-FHIR codes."""
-    result: dict[str, str] = {}
-    for cdm_value, local_values in mapping.values_for("MATERIAL_TYPE").items():
-        target = _resolve_crosswalk_target(crosswalk.miabis_material_type, cdm_value,
-                                           C.DETAILED_MATERIAL_TYPE_CODES, C.FALLBACK_MATERIAL_TYPE,
-                                           "MIABIS sample material type", report, strict)
-        for local_value in local_values:
-            if local_value not in result:
-                result[local_value] = target
-            elif result[local_value] != target:
-                (report.error if strict else report.warn)(
-                    f"Input material type '{local_value}' was mapped to both '{result[local_value]}' "
-                    f"and '{target}'; keeping the first "
-                    f"('{result[local_value]}') to match a small fire."
-                )
-    if not result:
-        report.warn("No material type value mappings were found; the MIABIS material type map is empty.")
-    return result
+    return _invert_value_map(
+        mapping, "MATERIAL_TYPE",
+        lambda cdm_value: _resolve_crosswalk_target(
+            crosswalk.miabis_material_type, cdm_value, miabis_constants.DETAILED_MATERIAL_TYPE_CODES,
+            miabis_constants.FALLBACK_MATERIAL_TYPE, "MIABIS sample material type", report, strict),
+        "material type",
+        "No material type value mappings were found; the MIABIS material type map is empty.",
+        report, strict)
 
 
 def build_bbmri_material_type_map(mapping: AsfMappingConfig, crosswalk: Crosswalk,
                                   report: ConversionReport, strict: bool = False) -> dict:
     """Invert ASF material-type value mappings and translate to bbmri.de codes."""
-    result: dict[str, str] = {}
-    for cdm_value, local_values in mapping.values_for("MATERIAL_TYPE").items():
-        target = _resolve_crosswalk_target(crosswalk.bbmri_material_type, cdm_value,
-                                           BC.BBMRI_MATERIAL_TYPE_CODES, BC.FALLBACK_MATERIAL_TYPE,
-                                           "bbmri.de material type", report, strict)
-        for local_value in local_values:
-            if local_value not in result:
-                result[local_value] = target
-            elif result[local_value] != target:
-                (report.error if strict else report.warn)(
-                    f"Input material type '{local_value}' was mapped to both '{result[local_value]}' "
-                    f"and '{target}'; keeping the first "
-                    f"('{result[local_value]}') to match a small fire."
-                )
-    if not result:
-        report.warn("No material type value mappings were found; the bbmri.de material type map is empty.")
-    return result
+    return _invert_value_map(
+        mapping, "MATERIAL_TYPE",
+        lambda cdm_value: _resolve_crosswalk_target(
+            crosswalk.bbmri_material_type, cdm_value, bbmri_constants.BBMRI_MATERIAL_TYPE_CODES,
+            bbmri_constants.FALLBACK_MATERIAL_TYPE, "bbmri.de material type", report, strict),
+        "material type",
+        "No material type value mappings were found; the bbmri.de material type map is empty.",
+        report, strict)
 
 
 def build_miabis_storage_temperature_map(mapping: AsfMappingConfig, crosswalk: Crosswalk,
                                          report: ConversionReport, strict: bool = False) -> dict:
     """Invert ASF storage-temperature value mappings and translate to StorageTemperature names."""
-    result: dict[str, str] = {}
-    for cdm_value, local_values in mapping.values_for("STORAGE_TEMPERATURE").items():
-        target = _resolve_crosswalk_target(crosswalk.miabis_storage_temperature, cdm_value,
-                                           C.STORAGE_TEMPERATURE_CODES, C.FALLBACK_STORAGE_TEMPERATURE,
-                                           "MIABIS storage temperature", report, strict)
-        for local_value in local_values:
-            if local_value not in result:
-                result[local_value] = target
-            elif result[local_value] != target:
-                (report.error if strict else report.warn)(
-                    f"Input storage temperature '{local_value}' was mapped to both '{result[local_value]}' "
-                    f"and '{target}'; keeping the first "
-                    f"('{result[local_value]}') to match a small fire."
-                )
-    if not result:
-        report.warn("No storage temperature value mappings were found; the storage temperature map is empty.")
-    return result
+    return _invert_value_map(
+        mapping, "STORAGE_TEMPERATURE",
+        lambda cdm_value: _resolve_crosswalk_target(
+            crosswalk.miabis_storage_temperature, cdm_value, miabis_constants.STORAGE_TEMPERATURE_CODES,
+            miabis_constants.FALLBACK_STORAGE_TEMPERATURE, "MIABIS storage temperature", report, strict),
+        "storage temperature",
+        "No storage temperature value mappings were found; the storage temperature map is empty.",
+        report, strict)
 
 
 def build_bbmri_storage_temperature_map(mapping: AsfMappingConfig, crosswalk: Crosswalk,
                                         report: ConversionReport, strict: bool = False) -> dict:
     """Invert ASF storage-temperature value mappings and translate to bbmri.de StorageTemperature names."""
-    result: dict[str, str] = {}
-    for cdm_value, local_values in mapping.values_for("STORAGE_TEMPERATURE").items():
-        target = _resolve_crosswalk_target(crosswalk.bbmri_storage_temperature, cdm_value,
-                                           BC.BBMRI_STORAGE_TEMPERATURE_CODES, BC.FALLBACK_STORAGE_TEMPERATURE,
-                                           "bbmri.de storage temperature", report, strict)
-        for local_value in local_values:
-            if local_value not in result:
-                result[local_value] = target
-            elif result[local_value] != target:
-                (report.error if strict else report.warn)(
-                    f"Input storage temperature '{local_value}' was mapped to both '{result[local_value]}' "
-                    f"and '{target}'; keeping the first "
-                    f"('{result[local_value]}') to match a small fire."
-                )
-    if not result:
-        report.warn("No storage temperature value mappings were found; the bbmri.de storage map is empty.")
-    return result
+    return _invert_value_map(
+        mapping, "STORAGE_TEMPERATURE",
+        lambda cdm_value: _resolve_crosswalk_target(
+            crosswalk.bbmri_storage_temperature, cdm_value,
+            bbmri_constants.BBMRI_STORAGE_TEMPERATURE_CODES, bbmri_constants.FALLBACK_STORAGE_TEMPERATURE,
+            "bbmri.de storage temperature", report, strict),
+        "storage temperature",
+        "No storage temperature value mappings were found; the bbmri.de storage map is empty.",
+        report, strict)
 
 
 def build_type_to_collection_map(mapping: AsfMappingConfig, collection_id: str | None,
@@ -297,7 +293,8 @@ def derive_collection_material_types(material_type_map: dict) -> list[str]:
     """Map the sample-level material types actually used up to collection-level codes."""
     collection_types: list[str] = []
     for detailed in material_type_map.values():
-        collection_type = C.DETAILED_MATERIAL_TYPE_TO_COLLECTION_MATERIAL_TYPE_MAP.get(detailed, "Other")
+        collection_type = miabis_constants.DETAILED_MATERIAL_TYPE_TO_COLLECTION_MATERIAL_TYPE_MAP.get(
+            detailed, "Other")
         if collection_type not in collection_types:
             collection_types.append(collection_type)
     return collection_types or ["Other"]
