@@ -145,7 +145,7 @@ keeps the first too and reports the collision (a warning, or an error under `--s
 
 ## Verifying a migration against a small fire
 
-[`tools/asf_migration/playground/`](../tools/asf_migration/playground/README.md) is a runnable
+[`tools/asf_migration/parity/`](../tools/asf_migration/parity/README.md) is a runnable
 harness that migrates synthetic ASF sites with this tool, runs both a small fire and this module over
 each site's checked-in data, and compares the resulting `Patient`, `Condition` and `Specimen` resources
 field by field. It is the quickest way to confirm that a converted config yields the same FHIR as the

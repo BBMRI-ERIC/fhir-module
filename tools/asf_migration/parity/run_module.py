@@ -28,11 +28,11 @@ sys.path.insert(0, str(REPO_ROOT))
 def build_entries(module_config_path, data_dir: str, custodian_id: str) -> list[dict]:
     """Build the module's FHIR resources as bundle entries.
 
-    This is the reusable core of the playground's module leg: the unit tests call
+    This is the reusable core of the parity harness's module leg: the unit tests call
     it directly so they exercise the same repositories and serialisation as the
     command-line run. ``DIR_PATH`` and the module's ``ConfigLoader`` are process
     globals, so callers that must not disturb other configuration should snapshot
-    and restore them (``run_playground`` runs it in a fresh interpreter).
+    and restore them (``run_parity`` runs it in a fresh interpreter).
     """
     # The CSV repositories resolve their records directory from DIR_PATH.
     os.environ["DIR_PATH"] = str(Path(data_dir).resolve())
@@ -90,8 +90,8 @@ def main() -> None:
     except ModuleNotFoundError as exc:
         raise SystemExit(
             f"Missing FHIR module dependency '{exc.name}'. This script expects the "
-            f"module's requirements to be installed; the playground runs it inside "
-            f"the 'fhir-module-playground' image (see run_playground.sh), so use "
+            f"module's requirements to be installed; the parity harness runs it inside "
+            f"the 'fhir-module-parity' image (see run_parity.sh), so use "
             f"that rather than a bare interpreter."
         )
 

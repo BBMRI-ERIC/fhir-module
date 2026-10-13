@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 from tools.asf_migration.convert import main
-from tools.asf_migration.playground.compare import (
+from tools.asf_migration.parity.compare import (
     condition_key,
     condition_view,
     index_by,
@@ -18,7 +18,7 @@ from test.unit.tools.asf_migration_test_support import (
     BASE_MAPPING,
     CONFIG_DIR,
     EDGE_DIR,
-    PLAYGROUND_SITES_DIR,
+    PARITY_SITES_DIR,
     build_module_entries,
     run_site,
 )
@@ -280,8 +280,8 @@ class TestRepositoryRoundTrip(unittest.TestCase):
             entries = build_module_entries(Path(output_dir) / "shared_config.json", data_dir, custodian_id)
         return [entry["resource"] for entry in entries]
 
-    def test_playground_site_round_trips_through_repositories(self):
-        site = PLAYGROUND_SITES_DIR / "synthetic_site"
+    def test_parity_site_round_trips_through_repositories(self):
+        site = PARITY_SITES_DIR / "synthetic_site"
         resources = self.collect_resources(site, site, "NND")
         specimens = index_by(resources, "Specimen", specimen_key)
         patients = index_by(resources, "Patient", patient_key)

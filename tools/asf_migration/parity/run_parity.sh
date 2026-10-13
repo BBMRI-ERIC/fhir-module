@@ -1,35 +1,42 @@
 #!/usr/bin/env bash
 #
-# End-to-end playground: migrate one or more synthetic ASF sites, run both
+# End-to-end parity harness: migrate one or more synthetic ASF sites, run both
 # converters over each site's checked-in dataset and compare the resulting FHIR.
 # Everything runs in Docker, so Docker is the only prerequisite.
 #
 # Two images are used, because a-small-fire pins fhirclient==4.1.0 while
 # miabis-on-fhir (the module) needs fhirclient>=4.2.1:
-#   * fhir-module-asf-playground  (Dockerfile.asf)    -- a-small-fire
-#   - fhir-module-playground      (Dockerfile.module) -- migration + module + diff
+#   * fhir-module-asf-parity  (Dockerfile.asf)    -- a-small-fire
+#   - fhir-module-parity      (Dockerfile.module) -- migration + module + diff
 #
 # Usage:
-#   bash run_playground.sh                 # every site under sites/
-#   bash run_playground.sh synthetic_site  # one or more named sites
-#   bash run_playground.sh --no-asf        # skip a-small-fire (module legs only)
-#   bash run_playground.sh --list          # list the available sites
+#   bash run_parity.sh                 # every site under sites/
+#   bash run_parity.sh synthetic_site  # one or more named sites
+#   bash run_parity.sh --no-asf        # skip a-small-fire (module legs only)
+#   bash run_parity.sh --list          # list the available sites
 #
 # Environment:
-#   MODULE_IMAGE   module image tag (default fhir-module-playground)
+#   MODULE_IMAGE   module image tag (default fhir-module-parity)
 #   MODULE_REBUILD set to 1 to force a rebuild of the module image
-#   ASF_IMAGE      a-small-fire image tag (default fhir-module-asf-playground)
+#   ASF_IMAGE      a-small-fire image tag (default fhir-module-asf-parity)
 #   ASF_REPO       a-small-fire git URL (default bbdataeng/a-small-fire)
 #   ASF_REF        ref built into the image (default: repo's default branch)
 #   ASF_DIR        local a-small-fire checkout to use instead of the baked one
 #   ASF_REBUILD    set to 1 to force an a-small-fire image rebuild
+#   SITES_DIR      directory holding the site folders (default <this-dir>/sites);
+#                  point it elsewhere to run on data that is not committed here
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../../.." && pwd)"
-SITES_DIR="$HERE/sites"
+SITES_DIR="${SITES_DIR:-$HERE/sites}"
 BUILD_ROOT="$HERE/build"
-MODULE_IMAGE="${MODULE_IMAGE:-fhir-module-playground}"
+MODULE_IMAGE="${MODULE_IMAGE:-fhir-module-parity}"
+
+if [ ! -d "$SITES_DIR" ]; then
+    echo "ERROR: SITES_DIR '$SITES_DIR' is not a directory." >&2
+    exit 1
+fi
 
 RUN_ASF=1
 LIST=0
@@ -74,14 +81,15 @@ if [ "${MODULE_REBUILD:-0}" = "1" ] || ! docker image inspect "$MODULE_IMAGE" >/
     docker build -f "$HERE/Dockerfile.module" -t "$MODULE_IMAGE" "$REPO_ROOT"
 fi
 
-# Path of the playground inside the module image (the repo is mounted at /module).
-CP=/module/tools/asf_migration/playground
+# Path of the parity harness inside the module image (the repo is mounted at /module).
+CP=/module/tools/asf_migration/parity
 
 # Run a command inside the module image with the working tree mounted, writing
 # outputs as the calling user so they are not root-owned on the host.
 run_in_module() {
     docker run --rm \
         -v "$REPO_ROOT":/module \
+        -v "$SITES_DIR":/sites:ro \
         -w /module \
         --user "$(id -u):$(id -g)" \
         -e HOME=/tmp \
@@ -124,8 +132,8 @@ for SITE in "${SITES[@]}"; do
     echo "########################################################################"
 
     CONVERT_CMD=(python -m tools.asf_migration.convert
-        --mapping-config "$CP/sites/$SITE/mapping_config.yml"
-        --biobank-config "$CP/sites/$SITE/biobank_config.yaml"
+        --mapping-config "/sites/$SITE/mapping_config.yml"
+        --biobank-config "/sites/$SITE/biobank_config.yaml"
         --output-dir "$CP/build/$SITE/module_config"
         --csv-separator "$CSV_SEPARATOR")
     [ -n "${RECORDS_FILE_TYPE:-}" ] && CONVERT_CMD+=(--records-file-type "$RECORDS_FILE_TYPE")
@@ -137,7 +145,8 @@ for SITE in "${SITES[@]}"; do
 
     if [ "$RUN_ASF" -eq 1 ]; then
         echo "[$SITE 2/4] Running a-small-fire"
-        SITE="$SITE" CSV_SEPARATOR="$CSV_SEPARATOR" BUILD="$BUILD_ROOT/$SITE" bash "$HERE/run_asf.sh"
+        SITE="$SITE" CSV_SEPARATOR="$CSV_SEPARATOR" BUILD="$BUILD_ROOT/$SITE" \
+            SITES_DIR="$SITES_DIR" bash "$HERE/run_asf.sh"
     else
         echo "[$SITE 2/4] Skipping a-small-fire (--no-asf)"
     fi
@@ -145,7 +154,7 @@ for SITE in "${SITES[@]}"; do
     echo "[$SITE 3/4] Running the FHIR module conversion in-process"
     MODULE_CMD=(python "$CP/run_module.py"
         --module-config "$CP/build/$SITE/module_config/shared_config.json"
-        --data-dir "$CP/sites/$SITE"
+        --data-dir "/sites/$SITE"
         --custodian-id "$COLLECTION_ID"
         --output "$CP/build/$SITE/module_fhir/resources.json")
     run_in_module "${MODULE_CMD[@]}"

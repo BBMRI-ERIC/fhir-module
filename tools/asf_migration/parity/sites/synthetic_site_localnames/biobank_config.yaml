@@ -1,4 +1,4 @@
-# Synthetic biobank/collection metadata for the "asf_vs_module" playground.
+# Synthetic biobank/collection metadata for the "asf_vs_module" parity harness.
 # "a small fire" reads this file from its working directory to build the
 # Organization resources and to place the Specimen custodian reference.
 
@@ -50,6 +50,6 @@ COLLECTION_DIRECTORY_ID: bbmri-eric:ID:SYNTH:collection:0001
 COLLECTION_NAME: Synthetic Collection
 COLLECTION_ALIAS: SYNTH-COLL
 COLLECTION_DESCRIPTION: >-
-  Synthetic collection used only for the asf_vs_module playground.
+  Synthetic collection used only for the asf_vs_module parity harness.
 COLLECTION_TYPE_CODE: SAMPLE
 DATA_CATEGORY_CODE: BIOLOGICAL_SAMPLES

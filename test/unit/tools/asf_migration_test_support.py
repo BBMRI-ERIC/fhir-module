@@ -12,12 +12,12 @@ import yaml
 
 from tools.asf_migration.asf_config import AsfBiobankConfig, AsfMappingConfig, Crosswalk
 from tools.asf_migration.convert import main
-from tools.asf_migration.playground.run_module import build_entries
+from tools.asf_migration.parity.run_module import build_entries
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "asf_config_data"
 EDGE_DIR = CONFIG_DIR / "edge"
-PLAYGROUND_SITES_DIR = REPO_ROOT / "tools" / "asf_migration" / "playground" / "sites"
+PARITY_SITES_DIR = REPO_ROOT / "tools" / "asf_migration" / "parity" / "sites"
 CROSSWALK_DIR = REPO_ROOT / "tools" / "asf_migration"
 MIABIS_CROSSWALK_PATH = CROSSWALK_DIR / "miabis_crosswalk.json"
 BBMRI_CROSSWALK_PATH = CROSSWALK_DIR / "bbmri_crosswalk.json"
@@ -85,7 +85,7 @@ def run_site(output_dir, mapping=None, biobank=None, extra_args=()):
 
 
 def build_module_entries(shared_config_path, data_dir, custodian_id):
-    """Run the playground's module leg in-process, restoring process globals afterwards.
+    """Run the parity harness's module leg in-process, restoring process globals afterwards.
 
     ``run_module.build_entries`` sets the module-wide ``DIR_PATH`` environment variable and the
     ``util.config`` loader, which are process globals; snapshot and restore them so this helper

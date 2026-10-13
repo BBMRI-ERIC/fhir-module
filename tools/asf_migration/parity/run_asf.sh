@@ -11,23 +11,26 @@
 # Environment:
 #   SITE         name of the directory under sites/ to use (default synthetic_site)
 #   CSV_SEPARATOR field separator of that site's records.csv (default ;)
-#   ASF_IMAGE    image tag to build/run (default fhir-module-asf-playground)
+#   ASF_IMAGE    image tag to build/run (default fhir-module-asf-parity)
 #   ASF_REPO     a-small-fire git URL (default the bbdataeng repository)
 #   ASF_REF      branch/tag/commit to check out at build time
 #                (default: the repository's default branch)
 #   ASF_REBUILD  set to 1 to force a rebuild of the image
 #   ASF_DIR      path to a local a-small-fire checkout; when set it is mounted
 #                over /asf and its requirements are (re)installed in the run
-#   BUILD        artifact directory (default <playground>/build/<SITE>)
+#   BUILD        artifact directory (default <this-dir>/build/<SITE>)
+#   SITES_DIR    directory holding the site folders (default <this-dir>/sites);
+#                point it elsewhere to run on data that is not committed here
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SITE="${SITE:-synthetic_site}"
 CSV_SEPARATOR="${CSV_SEPARATOR:-;}"
-SITE_DIR="$HERE/sites/$SITE"
+SITES_DIR="${SITES_DIR:-$HERE/sites}"
+SITE_DIR="$SITES_DIR/$SITE"
 BUILD="${BUILD:-$HERE/build/$SITE}"
 OUT_DIR="$BUILD/asf_fhir"
-ASF_IMAGE="${ASF_IMAGE:-fhir-module-asf-playground}"
+ASF_IMAGE="${ASF_IMAGE:-fhir-module-asf-parity}"
 ASF_REPO="${ASF_REPO:-https://github.com/bbdataeng/a-small-fire.git}"
 ASF_REF="${ASF_REF:-}"   # empty -> the repository's default branch
 ASF_DIR="${ASF_DIR:-}"
@@ -53,7 +56,7 @@ if [ "${ASF_REBUILD:-0}" = "1" ] || ! docker image inspect "$ASF_IMAGE" >/dev/nu
         -t "$ASF_IMAGE" "$HERE"
 fi
 
-MOUNTS=(-v "$HERE":/playground -v "$OUT_DIR":/out)
+MOUNTS=(-v "$HERE":/parity -v "$OUT_DIR":/out -v "$SITES_DIR":/sites:ro)
 DEPS=""
 if [ -n "$ASF_DIR" ]; then
     if [ ! -d "$ASF_DIR/fhir_converter" ]; then
@@ -68,9 +71,9 @@ fi
 echo "Running a-small-fire on site '$SITE' in $ASF_IMAGE ..."
 docker run --rm \
     "${MOUNTS[@]}" \
-    -w "/playground/sites/$SITE" \
+    -w "/sites/$SITE" \
     "$ASF_IMAGE" \
-    bash -lc "${DEPS}python /playground/build_xlsx.py --csv /playground/sites/$SITE/records.csv \
+    bash -lc "${DEPS}python /parity/build_xlsx.py --csv /sites/$SITE/records.csv \
         --xlsx /out/medical_data.xlsx --separator '$CSV_SEPARATOR' \
         && python /asf/fhir_converter/convert.py --filename /out/medical_data.xlsx --outdir /out \
         && chmod -R a+rwX /out"
