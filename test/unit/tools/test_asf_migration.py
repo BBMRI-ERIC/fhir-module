@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -20,8 +21,21 @@ from tools.asf_migration.generators import (
     build_type_to_collection_map,
     derive_collection_material_types,
 )
+from tools.asf_migration.playground.compare import (
+    condition_key,
+    condition_view,
+    index_by,
+    patient_key,
+    patient_view,
+    specimen_key,
+    specimen_view,
+)
+from tools.asf_migration.playground.run_module import build_entries
 
+REPO_ROOT = Path(__file__).resolve().parents[3]
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "asf_config_data"
+EDGE_DIR = CONFIG_DIR / "edge"
+PLAYGROUND_SITES_DIR = REPO_ROOT / "tools" / "asf_migration" / "playground" / "sites"
 CROSSWALK_DIR = Path(__file__).resolve().parents[3] / "tools" / "asf_migration"
 MIABIS_CROSSWALK_PATH = CROSSWALK_DIR / "miabis_crosswalk.json"
 BBMRI_CROSSWALK_PATH = CROSSWALK_DIR / "bbmri_crosswalk.json"
@@ -53,12 +67,60 @@ class TestParsingMap(unittest.TestCase):
         parsing_map = build_parsing_map(load_mapping(), "Sample Type", report)
         self.assertNotIn("diagnosis2", parsing_map["sample_map"]["sample_details"])
 
-    def test_mapped_diagnosis2_is_reported_as_ignored(self):
+    def test_mapped_diagnosis2_warns_by_default(self):
         mapping = load_mapping()
         mapping.field_mappings["DIAGNOSIS2"] = "Second Diagnosis"
         report = ConversionReport()
         build_parsing_map(mapping, "Sample Type", report)
-        self.assertTrue(any("DIAGNOSIS2" in note for note in report.notes))
+        self.assertFalse(report.has_errors)
+        self.assertTrue(any("DIAGNOSIS2" in warning for warning in report.warnings))
+
+    def test_mapped_diagnosis2_errors_in_strict_mode(self):
+        mapping = load_mapping()
+        mapping.field_mappings["DIAGNOSIS2"] = "Second Diagnosis"
+        report = ConversionReport()
+        build_parsing_map(mapping, "Sample Type", report, strict=True)
+        self.assertTrue(report.has_errors)
+
+    def test_unparseable_gender_value_warns_by_default_and_errors_in_strict_mode(self):
+        mapping = load_mapping()
+        mapping.value_mappings["SEX"] = {"Male": "maennlich", "Female": "weiblich"}
+        report = ConversionReport()
+        build_parsing_map(mapping, "Sample Type", report)
+        self.assertFalse(report.has_errors)
+        self.assertTrue(any("gender" in warning for warning in report.warnings))
+
+        strict_report = ConversionReport()
+        build_parsing_map(mapping, "Sample Type", report=strict_report, strict=True)
+        self.assertTrue(strict_report.has_errors)
+
+    def test_parseable_gender_values_do_not_warn(self):
+        mapping = AsfMappingConfig(
+            field_mappings={"PATIENT_ID": "pid", "SAMPLE_ID": "sid", "SEX": "sex"},
+            value_mappings={"SEX": {"Male": "M", "Female": "female", "Unknown": "unknown"}})
+        report = ConversionReport()
+        build_parsing_map(mapping, "Sample Type", report)
+        self.assertFalse(any("gender" in warning for warning in report.warnings))
+
+    def test_undifferentiated_gender_is_reported_as_unparseable(self):
+        mapping = AsfMappingConfig(
+            field_mappings={"PATIENT_ID": "pid", "SAMPLE_ID": "sid", "SEX": "sex"},
+            value_mappings={"SEX": {"Undifferentiated": "undifferentiated"}})
+        report = ConversionReport()
+        build_parsing_map(mapping, "Sample Type", report)
+        self.assertTrue(any("undifferentiated" in warning for warning in report.warnings))
+
+    def test_missing_diagnosis_date_falls_back_to_sampling_date(self):
+        mapping = load_mapping()
+        mapping.field_mappings["DIAGNOSIS_DATE"] = "/"
+        report = ConversionReport()
+        parsing_map = build_parsing_map(mapping, "Sample Type", report)
+        self.assertEqual(parsing_map["sample_map"]["sample_details"]["diagnosis_date"], "Sampling Date")
+        self.assertEqual(parsing_map["condition_map"]["diagnosis_date"], "Sampling Date")
+        self.assertTrue(any("SAMPLING_DATE" in note for note in report.notes))
+        self.assertFalse(
+            any("DIAGNOSIS_DATE" in warning and "absent" in warning for warning in report.warnings)
+        )
 
     def test_missing_required_field_is_an_error(self):
         mapping = AsfMappingConfig(field_mappings={"PATIENT_ID": "pid"}, value_mappings={})
@@ -100,6 +162,22 @@ class TestValueMaps(unittest.TestCase):
         report = ConversionReport()
         material_map = build_miabis_material_type_map(mapping, crosswalk, report, strict=True)
         self.assertEqual(material_map["DNA"], "Other")
+        self.assertTrue(report.has_errors)
+
+    def test_local_value_mapped_to_two_cdm_values_keeps_the_first(self):
+        mapping = AsfMappingConfig(
+            value_mappings={"MATERIAL_TYPE": {"DNA": ["SHARED"], "RNA": ["SHARED"]}})
+        report = ConversionReport()
+        material_map = build_miabis_material_type_map(mapping, load_crosswalk(), report)
+        self.assertEqual(material_map["SHARED"], "DNA")
+        self.assertTrue(any("SHARED" in warning for warning in report.warnings))
+        self.assertFalse(report.has_errors)
+
+    def test_local_value_mapped_to_two_cdm_values_errors_in_strict_mode(self):
+        mapping = AsfMappingConfig(
+            value_mappings={"MATERIAL_TYPE": {"DNA": ["SHARED"], "RNA": ["SHARED"]}})
+        report = ConversionReport()
+        build_miabis_material_type_map(mapping, load_crosswalk(), report, strict=True)
         self.assertTrue(report.has_errors)
 
 
@@ -405,6 +483,134 @@ class TestEndToEnd(unittest.TestCase):
                 self.assertTrue((Path(output_dir) / "conversion_report.json").exists())
         finally:
             Path(crosswalk_path).unlink(missing_ok=True)
+
+
+def build_module_entries(shared_config_path, data_dir, custodian_id):
+    """Run the playground's module leg in-process, restoring process globals afterwards.
+
+    ``run_module.build_entries`` sets the module-wide ``DIR_PATH`` environment variable and the
+    ``util.config`` loader, which are process globals; snapshot and restore them so this test does
+    not disturb any other test.
+    """
+    import util.config as config_module
+
+    previous_config = config_module._config
+    previous_dir_path = os.environ.get("DIR_PATH")
+    try:
+        return build_entries(shared_config_path, data_dir, custodian_id)
+    finally:
+        config_module._config = previous_config
+        if previous_dir_path is None:
+            os.environ.pop("DIR_PATH", None)
+        else:
+            os.environ["DIR_PATH"] = previous_dir_path
+
+
+class TestEdgeSite(unittest.TestCase):
+    """The checked-in edge fixture combines shapes the synthetic sites deliberately avoid."""
+
+    def convert(self, output_dir, extra_args=()):
+        return main([
+            "--mapping-config", str(EDGE_DIR / "mapping_config.yml"),
+            "--biobank-config", str(EDGE_DIR / "biobank_config.yaml"),
+            "--output-dir", output_dir,
+            "--quiet",
+            *extra_args,
+        ])
+
+    def test_edge_site_warns_about_unrepresentable_shapes(self):
+        with tempfile.TemporaryDirectory() as output_dir:
+            self.assertEqual(self.convert(output_dir), 0)
+            report = json.loads((Path(output_dir) / "conversion_report.json").read_text(encoding="utf-8"))
+            self.assertTrue(any("DIAGNOSIS2" in warning for warning in report["warnings"]))
+            self.assertTrue(any("weiblich" in warning for warning in report["warnings"]))
+            self.assertTrue(any("SAMPLING_DATE" in note for note in report["notes"]))
+
+    def test_edge_site_falls_back_to_sampling_date_and_keeps_first_mapping(self):
+        with tempfile.TemporaryDirectory() as output_dir:
+            self.convert(output_dir)
+            parsing_map = json.loads((Path(output_dir) / "parsing_map.json").read_text(encoding="utf-8"))
+            self.assertEqual(parsing_map["condition_map"]["diagnosis_date"], "Entnahme")
+            self.assertEqual(parsing_map["sample_map"]["sample_details"]["diagnosis_date"], "Entnahme")
+            material_map = json.loads(
+                (Path(output_dir) / "miabis_material_type_map.json").read_text(encoding="utf-8"))
+            self.assertEqual(material_map["GEMEINSAM"], "DNA")
+
+    def test_edge_site_fails_in_strict_mode_without_writing_config(self):
+        with tempfile.TemporaryDirectory() as output_dir:
+            self.assertEqual(self.convert(output_dir, ["--strict"]), 2)
+            self.assertFalse((Path(output_dir) / "parsing_map.json").exists())
+
+    def test_collection_id_override_keeps_collection_and_type_map_consistent(self):
+        override = "bbmri-eric:ID:EDGE:collection:override"
+        with tempfile.TemporaryDirectory() as output_dir:
+            self.convert(output_dir, ["--collection-id", override])
+            type_map = json.loads(
+                (Path(output_dir) / "type_to_collection_map.json").read_text(encoding="utf-8"))
+            self.assertEqual(set(type_map.values()), {override})
+            collections = json.loads(
+                (Path(output_dir) / "default_sample_collection.json").read_text(encoding="utf-8"))
+            self.assertEqual(collections[0]["identifier"], override)
+
+
+class TestRepositoryRoundTrip(unittest.TestCase):
+    """Feed the generated configuration through the module's real CSV repositories.
+
+    This closes the gap the config-only tests leave open: the generated maps are not just
+    well-formed, they actually drive the module's repositories to the expected FHIR.
+    """
+
+    def collect_resources(self, config_dir, data_dir, custodian_id):
+        with tempfile.TemporaryDirectory() as output_dir:
+            exit_code = main([
+                "--mapping-config", str(config_dir / "mapping_config.yml"),
+                "--biobank-config", str(config_dir / "biobank_config.yaml"),
+                "--output-dir", output_dir,
+                "--quiet",
+            ])
+            self.assertEqual(exit_code, 0)
+            entries = build_module_entries(Path(output_dir) / "shared_config.json", data_dir, custodian_id)
+        return [entry["resource"] for entry in entries]
+
+    def test_playground_site_round_trips_through_repositories(self):
+        site = PLAYGROUND_SITES_DIR / "synthetic_site"
+        resources = self.collect_resources(site, site, "NND")
+        specimens = index_by(resources, "Specimen", specimen_key)
+        patients = index_by(resources, "Patient", patient_key)
+        conditions = index_by(resources, "Condition", condition_key)
+
+        self.assertEqual(len(specimens), 12)
+        self.assertEqual(len(patients), 10)
+        # Conditions are keyed by (subject, code) like compare.py; P0002 contributes the same
+        # C34.9 diagnosis twice, so 12 samples yield 10 distinct conditions.
+        self.assertEqual(len(conditions), 10)
+
+        sample = specimen_view(specimens["S0001"])
+        self.assertEqual(sample["material"], "whole-blood")
+        # The module parses the generated map value into its StorageTemperature enum, whose
+        # bbmri.de FHIR code is the dashed form below (a small fire emits the same code).
+        self.assertEqual(sample["storage"], "temperature-60to-85")
+        self.assertEqual(sample["diagnosis"], "C182")
+        self.assertEqual(sample["collected"], "2018-04-01")
+        self.assertEqual(sample["subject"], "P0001")
+        self.assertTrue(sample["custodian"].endswith("NND"))
+
+        self.assertEqual(patient_view(patients["P0001"]), {"gender": "female", "birthDate": "1970-07-04"})
+        self.assertEqual(condition_view(conditions[("P0001", "C182")])["onset"], "2018-03-01")
+
+    def test_edge_site_round_trips_and_exposes_divergence(self):
+        resources = self.collect_resources(EDGE_DIR, EDGE_DIR, "EDGE")
+        patients = index_by(resources, "Patient", patient_key)
+        specimens = index_by(resources, "Specimen", specimen_key)
+        conditions = index_by(resources, "Condition", condition_key)
+
+        # "m" parses as male, but the localised "weiblich" cannot be parsed (no gender value map).
+        self.assertEqual(patient_view(patients["D1"])["gender"], "male")
+        self.assertEqual(patient_view(patients["D2"])["gender"], "unknown")
+
+        self.assertEqual(specimen_view(specimens["S1"])["material"], "whole-blood")
+        # DIAGNOSIS_DATE is absent, so onset falls back to the sampling date, as a small fire does.
+        self.assertEqual(condition_view(conditions[("D1", "C182")])["onset"], "2018-04-01")
 
 
 if __name__ == "__main__":

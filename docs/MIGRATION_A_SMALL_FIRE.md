@@ -58,7 +58,9 @@ Other options:
 - `--bbmri-crosswalk` points at an alternative bbmri.de value crosswalk (defaults to
   [`tools/asf_migration/bbmri_crosswalk.json`](../tools/asf_migration/bbmri_crosswalk.json)).
 - `--strict` turns unmapped or invalid values into errors and skips writing the config files, so a bad
-  mapping cannot silently reach the module.
+  mapping cannot silently reach the module. This also covers the cases the module cannot represent
+  exactly like ASF: a mapped `DIAGNOSIS2`, an unparseable gender value, and a local value mapped to two
+  different CDM values.
 - `--csv-separator` / `--records-file-type` are copied into `shared_config.json`.
 
 Exit codes: `0` success, `1` fatal (e.g. missing input file), `2` strict mode with errors.
@@ -74,11 +76,11 @@ ASF's `field_mappings` are translated directly:
 | `SEX` | `donor_map.gender` |
 | `BIRTH_DATE` | `donor_map.birthDate` |
 | `DIAGNOSIS` | `sample_details.diagnosis`, `condition_map.icd-10_code` |
-| `DIAGNOSIS_DATE` | `sample_details.diagnosis_date`, `condition_map.diagnosis_date` |
+| `DIAGNOSIS_DATE` | `sample_details.diagnosis_date`, `condition_map.diagnosis_date` (falls back to the `SAMPLING_DATE` column when absent, matching ASF) |
 | `SAMPLING_DATE` | `sample_details.collection_date` |
 | `MATERIAL_TYPE` | `sample_details.material_type` and `sample_details.collection` (single mode) |
 | `STORAGE_TEMPERATURE` | `sample_details.storage_temperature` |
-| `DIAGNOSIS2` | ignored (the module extracts multiple ICD-10 codes from one column) |
+| `DIAGNOSIS2` | not migrated: the module extracts multiple ICD-10 codes from one column only, so a mapped `DIAGNOSIS2` is reported (warning, or an error under `--strict`) |
 | `DIAGNOSIS_DONOR_AGE` | ignored (no age-at-diagnosis slot in MIABIS on FHIR 1.4.0) |
 
 Fields configured as `/` or empty in ASF are treated as absent.
@@ -102,6 +104,9 @@ ASF's `value_mappings` are inverted (ASF maps *CDM value -> local value*, the mo
 
 Collection-level `material_types` are derived from the MIABIS sample-level codes actually used.
 
+If one local value is listed under two different CDM values, ASF keeps the first one; the inverted map
+keeps the first too and reports the collision (a warning, or an error under `--strict`).
+
 ## Limitations and manual steps
 
 - **Metadata placeholders.** The generated collection/biobank files only contain what ASF carries.
@@ -114,8 +119,11 @@ Collection-level `material_types` are derived from the MIABIS sample-level codes
 - **Values not seen in the config.** `type_to_collection_map.json` and the value maps are built from
   `value_mappings`; if a CSV contains values that are not listed there they will be unmapped at
   runtime.
-- **Gender.** ASF stores gender as `Female`/`Male`; the module parses donor gender from the
-  abbreviations `F`/`M`/`O` or MIABIS enum names. Review the exported values in the input column.
+- **Gender.** The module parses donor gender directly from the input column (single-character
+  `M`/`F`/`O`/`U`, or enum names such as `male`/`female`/`other`/`unknown`) and, unlike ASF, has no
+  gender value map. If a site's `value_mappings.SEX` contains values the module cannot parse (for
+  example localised terms such as `weiblich`), those donors become `UNKNOWN`; the migration reports
+  this as a warning, or as an error under `--strict`.
 - **`use_and_Acess_conditions` typo.** The collection JSON repository reads the key
   `use_and_Acess_conditions` (capital A), while the shipped default and this tool use the canonical
   `use_and_access_conditions`. The value is therefore ignored by the current repository.

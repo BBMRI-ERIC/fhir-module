@@ -94,7 +94,7 @@ def run(args: argparse.Namespace) -> int:
     collection_attribute = mapping_config.local_column("MATERIAL_TYPE")
     collection_id = args.collection_id or biobank_config.get("COLLECTION_DIRECTORY_ID")
 
-    parsing_map = build_parsing_map(mapping_config, collection_attribute, report)
+    parsing_map = build_parsing_map(mapping_config, collection_attribute, report, args.strict)
     type_to_collection_map = build_type_to_collection_map(mapping_config, collection_id, report)
     biobank = build_biobank(biobank_config, report)
 
@@ -116,7 +116,8 @@ def run(args: argparse.Namespace) -> int:
             mapping_config, crosswalk, report, args.strict)
 
     collection_material_types = derive_collection_material_types(miabis_material_type_map)
-    collections = build_collections(biobank_config, collection_material_types, report)
+    collections = build_collections(biobank_config, collection_material_types, report,
+                                    identifier=collection_id)
     shared_config = build_shared_config(args.output_dir, report, args.records_file_type, args.csv_separator,
                                         args.targets)
     generated["default_sample_collection.json"] = collections
