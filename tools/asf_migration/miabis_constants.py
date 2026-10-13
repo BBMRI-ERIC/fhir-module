@@ -46,13 +46,6 @@ DETAILED_MATERIAL_TYPE_TO_COLLECTION_MATERIAL_TYPE_MAP = {
     "VitreousFluid": "OtherBodyFluid", "WholeBlood": "Blood", "WholeBloodDried": "Blood",
 }
 
-COLLECTION_MATERIAL_TYPE_CODES = [
-    "Blood", "BuffyCoat", "CancerCellLine", "DNA", "EntireOrgan", "Faeces", "EmbryoFetal",
-    "ImmortalizedCellLine", "IsolatedMicrobe", "OtherBodyFluid", "Plasma", "PrimaryCells",
-    "PostMortemTissue", "RNA", "Saliva", "Serum", "SpecimenEnvironment", "Swab",
-    "TissueFrozen", "TissueFFPE", "Urine", "Other",
-]
-
 # miabis_model.storage_temperature.StorageTemperature member names
 STORAGE_TEMPERATURE_CODES = [
     "TEMPERATURE_2_TO_10",
@@ -62,8 +55,6 @@ STORAGE_TEMPERATURE_CODES = [
     "TEMPERATURE_ROOM",
     "TEMPERATURE_OTHER",
 ]
-
-GENDER_CODES = ["MALE", "FEMALE", "OTHER", "UNKNOWN"]
 
 FALLBACK_MATERIAL_TYPE = "Other"
 FALLBACK_STORAGE_TEMPERATURE = "TEMPERATURE_OTHER"

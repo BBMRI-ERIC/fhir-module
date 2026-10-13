@@ -140,7 +140,3 @@ class Crosswalk:
             # bbmri.de and MIABIS share the same StorageTemperature member names.
             bbmri_storage_temperature=bbmri.get("storage_temperature") or miabis_storage,
         )
-
-    @classmethod
-    def from_file(cls, path: str | Path) -> "Crosswalk":
-        return cls.from_files(miabis_path=path)

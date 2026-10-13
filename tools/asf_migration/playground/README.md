@@ -10,6 +10,9 @@ tool, runs **both** converters over that site's *same* checked-in dataset, and
 then compares the resulting `Patient`, `Condition` and `Specimen` resources
 field by field.
 
+For the converter itself and the configuration it produces, see
+[Migrating from "a small fire" to the FHIR Module](../../../docs/MIGRATION_A_SMALL_FIRE.md).
+
 ```
 sites/<site>/ ─┬─▶ a small fire   ──▶ build/<site>/asf_fhir/*.json          ─┐
                │     (one image)                                           │
