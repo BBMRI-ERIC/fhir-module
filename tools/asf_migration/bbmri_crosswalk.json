@@ -1,0 +1,42 @@
+{
+  "_comment": "ASF MIABIS-CDM value -> BBMRI.de code crosswalk used by tools/asf_migration. These are the same codings 'a small fire' itself emits (see its normalization.py), so a migrated site produces an equivalent bbmri.de representation. Edit to change how values are translated; every target is validated.",
+  "material_type": {
+    "Any": "unknown",
+    "Buffy Coat": "buffy-coat",
+    "cDNA / mRNA": "rna",
+    "Cell lines": "derivative-other",
+    "DNA": "dna",
+    "Feces": "stool-faeces",
+    "microRNA": "rna",
+    "Nasal swab": "swab",
+    "Not available": "unknown",
+    "Other": "liquid-other",
+    "Pathogen": "unknown-pathogen",
+    "Peripheral blood cells": "peripheral-blood-cells-vital",
+    "Plasma": "blood-plasma",
+    "RNA": "rna",
+    "Saliva": "saliva",
+    "Serum": "blood-serum",
+    "Throat swab": "swab",
+    "Tissue (frozen)": "tissue-frozen",
+    "Tissue (paraffin preserved)": "tissue-ffpe",
+    "Tissue (stained sections/slides)": "tissue-other",
+    "Urine": "urine",
+    "Whole Blood": "whole-blood"
+  },
+  "storage_temperature": {
+    "Room temperature": "TEMPERATURE_ROOM",
+    "Liquid Nitrogen": "TEMPERATURE_LN",
+    "Other": "TEMPERATURE_OTHER",
+    "-60°C to -80°C": "TEMPERATURE_MINUS_60_TO_MINUS_85",
+    "-18°C to -35°C": "TEMPERATURE_MINUS_18_TO_MINUS_35",
+    "2°C to 10°C": "TEMPERATURE_2_TO_10"
+  },
+  "_notes": {
+    "source": "Targets mirror https://github.com/bbdataeng/a-small-fire fhir_converter/normalization.py.",
+    "storage_temperature": [
+      "Targets are model.storage_temperature.StorageTemperature member names.",
+      "bbmri.de also defines TEMPERATURE_GN (gaseous nitrogen); ASF has no such input value."
+    ]
+  }
+}

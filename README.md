@@ -14,6 +14,7 @@ part of BBMRI-ERIC. This tool should support ETL processes by providing the foll
   - HARMONIZATION for [BBMRI.de](https://simplifier.net/bbmri.de) profile - currently used by BBMRI-ERIC Locator
   - HARMONIZATION for [MIABIS on FHIR](https://simplifier.net/miabis) profile - FHIR profile representing latest MIABIS version (MIABIS Core 3.0 + Individual-level sample components)
 - Data quality validation - validates the provided files and mappings - see [Deployment](docs/DEPLOYMENT.md)
+- Migration of existing ["a small fire"](https://github.com/bbdataeng/a-small-fire) site configurations - see [Migrating from a small fire](docs/MIGRATION_A_SMALL_FIRE.md)
 - Reporting and monitoring (coming soon)
 
 ## Glossary
@@ -24,6 +25,7 @@ part of BBMRI-ERIC. This tool should support ETL processes by providing the foll
 - [Security](/docs/SECURITY.md)
 - [Monitoring](/docs/MONITORING.md)
 - [Maps Documentation](/docs/MAPS.md)
+- [Migrating from a small fire](/docs/MIGRATION_A_SMALL_FIRE.md)
 - [Contributing](/docs/CONTRIBUTING.md)
 
 ## State

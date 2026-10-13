@@ -1,0 +1,45 @@
+{
+  "_comment": "ASF MIABIS-CDM value -> MIABIS-on-FHIR code crosswalk used by tools/asf_migration. Edit this file to change how site values are translated; the converter validates every target against miabis-on-fhir==1.4.0 and reports anything invalid.",
+  "material_type": {
+    "Any": "Other",
+    "Buffy Coat": "PBMC",
+    "cDNA / mRNA": "RNA",
+    "Cell lines": "ImmortalizedCellLine",
+    "DNA": "DNA",
+    "Feces": "Faeces",
+    "microRNA": "RNA",
+    "Nasal swab": "Swab",
+    "Not available": "Other",
+    "Other": "Other",
+    "Pathogen": "Other",
+    "Peripheral blood cells": "PBMC",
+    "Plasma": "Plasma",
+    "RNA": "RNA",
+    "Saliva": "Saliva",
+    "Serum": "Serum",
+    "Throat swab": "Swab",
+    "Tissue (frozen)": "TissueFreshFrozen",
+    "Tissue (paraffin preserved)": "TissueFixed",
+    "Tissue (stained sections/slides)": "TissueFixed",
+    "Urine": "Urine",
+    "Whole Blood": "WholeBlood"
+  },
+  "storage_temperature": {
+    "Room temperature": "TEMPERATURE_ROOM",
+    "Liquid Nitrogen": "TEMPERATURE_LN",
+    "Other": "TEMPERATURE_OTHER",
+    "-60°C to -80°C": "TEMPERATURE_MINUS_60_TO_MINUS_85",
+    "-18°C to -35°C": "TEMPERATURE_MINUS_18_TO_MINUS_35",
+    "2°C to 10°C": "TEMPERATURE_2_TO_10"
+  },
+  "_notes": {
+    "material_type": [
+      "'Tissue (paraffin preserved)' and 'Tissue (stained sections/slides)' use 'TissueFixed': miabis_model (1.4.0) has no FFPE-specific SAMPLE material type ('TissueFFPE' is a COLLECTION-level code only).",
+      "'Cell lines' uses 'ImmortalizedCellLine': there is no generic 'Cells' sample code. Alternatives: 'CancerCellLine' or 'PrimaryCells'.",
+      "'Buffy Coat' uses 'PBMC'. A literal 'BuffyCoat' sample code exists as well; switch here if that is preferred."
+    ],
+    "storage_temperature": [
+      "Targets are miabis_model.storage_temperature.StorageTemperature member names, not values."
+    ]
+  }
+}
