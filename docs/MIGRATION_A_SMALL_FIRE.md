@@ -164,12 +164,12 @@ is the only prerequisite; `--no-asf` exercises only the module legs.
 
 ## Tests
 
-`test/unit/tools/test_asf_migration.py` covers the mapping logic for both representations, an end-to-end
-run against the fixtures in `test/asf_config_data/`, `--targets` selection, and a matrix of realistic
-site shapes (minimal config, scalar and list value maps, absent markers, unmapped values). Validity
-tests feed the generated output into `miabis_model` and into the
+`test/unit/tools/test_generators.py` and `test/unit/tools/test_convert.py` cover the mapping logic for
+both representations, an end-to-end run against the fixtures in `test/asf_config_data/`, `--targets`
+selection, and a matrix of realistic site shapes (minimal config, scalar and list value maps, absent
+markers, unmapped values). Validity tests feed the generated output into `miabis_model` and into the
 module's bbmri.de `Sample`/`StorageTemperature` models to confirm the produced codes are accepted.
 
 ```shell
-python -m pytest test/unit/tools/test_asf_migration.py
+python -m pytest test/unit/tools
 ```
