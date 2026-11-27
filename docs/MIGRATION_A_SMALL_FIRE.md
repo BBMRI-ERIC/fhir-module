@@ -2,7 +2,7 @@
 
 ["a small fire" (ASF)](https://github.com/bbdataeng/a-small-fire) converts a biobank's tabular data into
 BBMRI.de FHIR. This repository converts tabular data into both BBMRI.de and **MIABIS on FHIR**. The
-`tools/asf_migration` command line tool reads an ASF site's `mapping_config.yml` and `biobank_config.yaml`
+`scripts/asf_migration` command line tool reads an ASF site's `mapping_config.yml` and `biobank_config.yaml`
 and writes the JSON configuration this module expects, so an existing ASF deployment can be pointed at the
 FHIR Module with minimal manual work.
 
@@ -31,7 +31,7 @@ The bbmri.de value maps reproduce exactly what ASF itself emitted (see
 ## Usage
 
 ```shell
-python -m tools.asf_migration.convert \
+python -m scripts.asf_migration.convert \
     --mapping-config /path/to/mapping_config.yml \
     --biobank-config /path/to/biobank_config.yaml \
     --output-dir ./site_configs/IT_1234
@@ -54,9 +54,9 @@ Other options:
 - `--targets both|miabis|bbmri` selects which representation(s) to generate (default `both`).
 - `--collection-id` overrides the single collection identifier.
 - `--crosswalk` points at an alternative MIABIS value crosswalk (defaults to
-  [`tools/asf_migration/miabis_crosswalk.json`](../tools/asf_migration/miabis_crosswalk.json)).
+  [`scripts/asf_migration/miabis_crosswalk.json`](../scripts/asf_migration/miabis_crosswalk.json)).
 - `--bbmri-crosswalk` points at an alternative bbmri.de value crosswalk (defaults to
-  [`tools/asf_migration/bbmri_crosswalk.json`](../tools/asf_migration/bbmri_crosswalk.json)).
+  [`scripts/asf_migration/bbmri_crosswalk.json`](../scripts/asf_migration/bbmri_crosswalk.json)).
 - `--strict` turns unmapped or invalid values into errors and skips writing the config files, so a bad
   mapping cannot silently reach the module. This also covers the cases the module cannot represent
   exactly like ASF: a mapped `DIAGNOSIS2`, an unparseable gender value, and a local value mapped to two
@@ -90,17 +90,17 @@ Fields configured as `/` or empty in ASF are treated as absent.
 ASF's `value_mappings` are inverted (ASF maps *CDM value -> local value*, the module maps
 *local value -> standardised code*) and translated through two crosswalks:
 
-- [**`miabis_crosswalk.json`**](../tools/asf_migration/miabis_crosswalk.json) produces MIABIS on FHIR
+- [**`miabis_crosswalk.json`**](../scripts/asf_migration/miabis_crosswalk.json) produces MIABIS on FHIR
   codes. It deliberately uses `TissueFixed` for `Tissue (paraffin preserved)` / `Tissue (stained
   sections/slides)` and `ImmortalizedCellLine` for `Cell lines`, because `miabis-on-fhir==1.4.0` defines
   **no FFPE-specific or generic `Cells` sample material type** (`TissueFFPE` is a collection-level code;
   valid alternatives are `CancerCellLine`, `PrimaryCells`, `BuffyCoat`, ...). Every target is validated
-  against the MIABIS code sets in [`miabis_constants.py`](../tools/asf_migration/miabis_constants.py);
+  against the MIABIS code sets in [`miabis_constants.py`](../scripts/asf_migration/miabis_constants.py);
   an invalid target is reported and (unless `--strict`) falls back to `Other`.
-- [**`bbmri_crosswalk.json`**](../tools/asf_migration/bbmri_crosswalk.json) produces bbmri.de codes.
+- [**`bbmri_crosswalk.json`**](../scripts/asf_migration/bbmri_crosswalk.json) produces bbmri.de codes.
   These mirror ASF's own `fhir_converter/normalization.py`, so a migrated site emits the same
   `SampleMaterialType` codes ASF did (`dna`, `tissue-ffpe`, `whole-blood`, ...). Targets are validated
-  against [`bbmri_constants.py`](../tools/asf_migration/bbmri_constants.py), falling back to `unknown`.
+  against [`bbmri_constants.py`](../scripts/asf_migration/bbmri_constants.py), falling back to `unknown`.
 
 Collection-level `material_types` are derived from the MIABIS sample-level codes actually used.
 
@@ -145,8 +145,8 @@ keeps the first too and reports the collision (a warning, or an error under `--s
 
 ## Verifying a migration against a small fire
 
-[`tools/asf_migration/parity/`](../tools/asf_migration/parity/README.md) is a runnable
-harness that migrates synthetic ASF sites with this tool, runs both a small fire and this module over
+[`scripts/asf_migration/parity/`](../scripts/asf_migration/parity/README.md) is a runnable
+harness that migrates the synthetic ASF sites in [`test/asf_parity_sites/`](../test/asf_parity_sites/) with this tool, runs both a small fire and this module over
 each site's checked-in data, and compares the resulting `Patient`, `Condition` and `Specimen` resources
 field by field. It is the quickest way to confirm that a converted config yields the same FHIR as the
 original ASF deployment. See the README for how to run it, the `--no-asf` module-only mode, and the
@@ -154,12 +154,12 @@ comparison's boundaries.
 
 ## Tests
 
-`test/unit/tools/test_generators.py` and `test/unit/tools/test_convert.py` cover the mapping logic for
+`test/unit/scripts/test_generators.py` and `test/unit/scripts/test_convert.py` cover the mapping logic for
 both representations, an end-to-end run against the fixtures in `test/asf_config_data/`, `--targets`
 selection, and a matrix of realistic site shapes (minimal config, scalar and list value maps, absent
 markers, unmapped values). Validity tests feed the generated output into `miabis_model` and into the
 module's bbmri.de `Sample`/`StorageTemperature` models to confirm the produced codes are accepted.
 
 ```shell
-python -m pytest test/unit/tools
+python -m pytest test/unit/scripts
 ```

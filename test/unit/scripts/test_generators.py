@@ -1,7 +1,7 @@
 import unittest
 
-from tools.asf_migration.asf_config import AsfBiobankConfig, AsfMappingConfig, Crosswalk
-from tools.asf_migration.generators import (
+from scripts.asf_migration.asf_config import AsfBiobankConfig, AsfMappingConfig, Crosswalk
+from scripts.asf_migration.generators import (
     ConversionReport,
     build_bbmri_material_type_map,
     build_bbmri_storage_temperature_map,
@@ -13,7 +13,7 @@ from tools.asf_migration.generators import (
     build_type_to_collection_map,
     derive_collection_material_types,
 )
-from test.unit.tools.asf_migration_test_support import load_biobank, load_crosswalk, load_mapping
+from test.unit.scripts.asf_migration_test_support import load_biobank, load_crosswalk, load_mapping
 
 class TestParsingMap(unittest.TestCase):
     def test_translates_columns(self):

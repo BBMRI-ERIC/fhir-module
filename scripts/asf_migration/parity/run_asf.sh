@@ -9,7 +9,7 @@
 #   ./run_asf.sh
 #
 # Environment:
-#   SITE         name of the directory under sites/ to use (default synthetic_site)
+#   SITE         name of the directory under test/asf_parity_sites/ to use (default synthetic_site)
 #   CSV_SEPARATOR field separator of that site's records.csv (default ;)
 #   ASF_IMAGE    image tag to build/run (default fhir-module-asf-parity)
 #   ASF_REPO     a-small-fire git URL (default the bbdataeng repository)
@@ -19,14 +19,14 @@
 #   ASF_DIR      path to a local a-small-fire checkout; when set it is mounted
 #                over /asf and its requirements are (re)installed in the run
 #   BUILD        artifact directory (default <this-dir>/build/<SITE>)
-#   SITES_DIR    directory holding the site folders (default <this-dir>/sites);
+#   SITES_DIR    directory holding the site folders (default test/asf_parity_sites);
 #                point it elsewhere to run on data that is not committed here
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SITE="${SITE:-synthetic_site}"
 CSV_SEPARATOR="${CSV_SEPARATOR:-;}"
-SITES_DIR="${SITES_DIR:-$HERE/sites}"
+SITES_DIR="${SITES_DIR:-$(cd "$HERE/../../../test/asf_parity_sites" && pwd)}"
 SITE_DIR="$SITES_DIR/$SITE"
 BUILD="${BUILD:-$HERE/build/$SITE}"
 OUT_DIR="$BUILD/asf_fhir"

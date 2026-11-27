@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from tools.asf_migration import bbmri_constants, miabis_constants
-from tools.asf_migration.asf_config import AsfBiobankConfig, AsfMappingConfig, Crosswalk
+from scripts.asf_migration import bbmri_constants, miabis_constants
+from scripts.asf_migration.asf_config import AsfBiobankConfig, AsfMappingConfig, Crosswalk
 
 PLACEHOLDER_STRING = ""
 

@@ -1,5 +1,5 @@
 {
-  "_comment": "ASF MIABIS-CDM value -> BBMRI.de code crosswalk used by tools/asf_migration. These are the same codings 'a small fire' itself emits (see its normalization.py), so a migrated site produces an equivalent bbmri.de representation. Edit to change how values are translated; every target is validated.",
+  "_comment": "ASF MIABIS-CDM value -> BBMRI.de code crosswalk used by scripts/asf_migration. These are the same codings 'a small fire' itself emits (see its normalization.py), so a migrated site produces an equivalent bbmri.de representation. Edit to change how values are translated; every target is validated.",
   "material_type": {
     "Any": "unknown",
     "Buffy Coat": "buffy-coat",
