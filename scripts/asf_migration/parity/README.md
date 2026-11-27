@@ -3,7 +3,7 @@
 A small, self-contained harness that answers the question:
 
 > If I migrate an existing "a small fire" (ASF) site to the FHIR module with
-> `tools.asf_migration.convert`, do both converters produce the same FHIR?
+> `scripts.asf_migration.convert`, do both converters produce the same FHIR?
 
 For each synthetic site it converts the ASF configuration with the migration
 tool, runs **both** converters over that site's *same* checked-in dataset, and
@@ -14,10 +14,10 @@ For the converter itself and the configuration it produces, see
 [Migrating from "a small fire" to the FHIR Module](../../../docs/MIGRATION_A_SMALL_FIRE.md).
 
 ```
-sites/<site>/ ─┬─▶ a small fire   ──▶ build/<site>/asf_fhir/*.json          ─┐
-               │     (one image)                                           │
-               └─▶ FHIR module    ──▶ build/<site>/module_fhir/resources.json ┼─▶ compare.py
-                     (another image)                                        ─┘
+test/asf_parity_sites/<site>/ ─┬─▶ a small fire   ──▶ build/<site>/asf_fhir/*.json          ─┐
+                              │     (one image)                                           │
+                              └─▶ FHIR module    ──▶ build/<site>/module_fhir/resources.json ┼─▶ compare.py
+                                    (another image)                                        ─┘
 ```
 
 Everything runs in Docker, so **Docker is the only prerequisite** — no local
@@ -40,14 +40,15 @@ bind-mounted, so local edits take effect without rebuilding (only a change to
 
 ## Layout
 
-Each site is a self-contained directory under `sites/`:
+Each site is a self-contained directory under [`test/asf_parity_sites/`](../../../test/asf_parity_sites/)
+(kept with the rest of the repository's test data); the harness files live in this directory:
 
 | Path | What it is |
 | --- | --- |
-| `sites/<site>/records.csv` | The checked-in dataset (local columns + local values) |
-| `sites/<site>/mapping_config.yml` | ASF value/field mapping (CDM field -> local column) |
-| `sites/<site>/biobank_config.yaml` | Biobank/collection metadata |
-| `sites/<site>/site.env` | Optional per-site knobs (see below) |
+| `test/asf_parity_sites/<site>/records.csv` | The checked-in dataset (local columns + local values) |
+| `test/asf_parity_sites/<site>/mapping_config.yml` | ASF value/field mapping (CDM field -> local column) |
+| `test/asf_parity_sites/<site>/biobank_config.yaml` | Biobank/collection metadata |
+| `test/asf_parity_sites/<site>/site.env` | Optional per-site knobs (see below) |
 | `build_xlsx.py` | Turns `records.csv` into `medical_data.xlsx` (the ASF input) |
 | `run_asf.sh` | Runs a-small-fire in the `Dockerfile.asf` image for one site |
 | `run_module.py` | Runs the FHIR module conversion in-process (no Blaze needed) |
@@ -56,7 +57,7 @@ Each site is a self-contained directory under `sites/`:
 
 `run_module.py` and `compare.py` are executed inside the module image; each
 site's `records.csv`, `mapping_config.yml` and `biobank_config.yaml` are read
-directly from `sites/<site>/`. All generated output is written under
+directly from `test/asf_parity_sites/<site>/`. All generated output is written under
 `build/<site>/`, which is git-ignored.
 
 ### `site.env` (all keys optional)
@@ -65,13 +66,13 @@ directly from `sites/<site>/`. All generated output is written under
 | --- | --- | --- |
 | `CSV_SEPARATOR` | `;` | Field separator of `records.csv` |
 | `RECORDS_FILE_TYPE` | `csv` | `RECORDS_FILE_TYPE` written to `shared_config.json` |
-| `CONVERT_ARGS` | *(empty)* | Extra flags for `tools.asf_migration.convert` |
+| `CONVERT_ARGS` | *(empty)* | Extra flags for `scripts.asf_migration.convert` |
 
 ## Quick start
 
 ```shell
-cd tools/asf_migration/parity
-bash run_parity.sh            # run every site under sites/
+cd scripts/asf_migration/parity
+bash run_parity.sh            # run every site under test/asf_parity_sites/
 bash run_parity.sh synthetic_site synthetic_site_large   # run selected sites
 bash run_parity.sh --list     # list available sites
 ```
@@ -116,8 +117,8 @@ cannot read.
 
 ## What each step does
 
-1. **Migrate the config** — `python -m tools.asf_migration.convert` reads the two
-   config files in `sites/<site>/` and writes `build/<site>/module_config/`
+1. **Migrate the config** — `python -m scripts.asf_migration.convert` reads the two
+   config files in `test/asf_parity_sites/<site>/` and writes `build/<site>/module_config/`
    (parsing map, value maps for both MIABIS and bbmri.de, `shared_config.json`,
    ...). `site.env` controls the separator, file type and any extra flags.
 2. **Run a-small-fire** — `run_asf.sh` builds the a-small-fire image on first use,
@@ -135,18 +136,18 @@ cannot read.
 ## Running the pieces by hand
 
 ```shell
-cd tools/asf_migration/parity
+cd scripts/asf_migration/parity
 
 # build the module image once (context is the repository root)
 docker build -f Dockerfile.module -t fhir-module-parity ../../..
 
 # run any module-side step inside it (host paths are under /module)
 docker run --rm -v "$(cd ../../.. && pwd)":/module -w /module --user "$(id -u):$(id -g)" \
-    fhir-module-parity python /module/tools/asf_migration/parity/run_module.py \
-    --module-config /module/tools/asf_migration/parity/build/synthetic_site/module_config/shared_config.json \
-    --data-dir /module/tools/asf_migration/parity/sites/synthetic_site \
+    fhir-module-parity python /module/scripts/asf_migration/parity/run_module.py \
+    --module-config /module/scripts/asf_migration/parity/build/synthetic_site/module_config/shared_config.json \
+    --data-dir /module/test/asf_parity_sites/synthetic_site \
     --custodian-id NND \
-    --output /module/tools/asf_migration/parity/build/synthetic_site/module_fhir/resources.json
+    --output /module/scripts/asf_migration/parity/build/synthetic_site/module_fhir/resources.json
 
 # a-small-fire for one site (builds its own image on first use)
 SITE=synthetic_site ./run_asf.sh
@@ -208,11 +209,11 @@ Each subdirectory must look like a corpus site (`records.csv`,
 resolved against `SITES_DIR` on the host and mounted read-only at `/sites` in
 the containers. Use `--no-asf` when there is no a-small-fire baseline to compare
 against — the module legs still run and write `build/<site>/`. Directories named
-`sites/local-*/` are git-ignored if you prefer to keep ad-hoc data in the repo.
+`test/asf_parity_sites/local-*/` are git-ignored if you prefer to keep ad-hoc data in the repo.
 
 ## Adding a site
 
-Copy an existing directory under `sites/` (e.g. `synthetic_site`) and adapt
+Copy an existing directory under `test/asf_parity_sites/` (e.g. `synthetic_site`) and adapt
 `records.csv` (its header must match the local columns named in
 `mapping_config.yml`), `mapping_config.yml` and `biobank_config.yaml`; add a
 `site.env` only if the site needs a different separator, file type or extra

@@ -10,15 +10,15 @@ from pathlib import Path
 
 import yaml
 
-from tools.asf_migration.asf_config import AsfBiobankConfig, AsfMappingConfig, Crosswalk
-from tools.asf_migration.convert import main
-from tools.asf_migration.parity.run_module import build_entries
+from scripts.asf_migration.asf_config import AsfBiobankConfig, AsfMappingConfig, Crosswalk
+from scripts.asf_migration.convert import main
+from scripts.asf_migration.parity.run_module import build_entries
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "asf_config_data"
 EDGE_DIR = CONFIG_DIR / "edge"
-PARITY_SITES_DIR = REPO_ROOT / "tools" / "asf_migration" / "parity" / "sites"
-CROSSWALK_DIR = REPO_ROOT / "tools" / "asf_migration"
+PARITY_SITES_DIR = REPO_ROOT / "test" / "asf_parity_sites"
+CROSSWALK_DIR = REPO_ROOT / "scripts" / "asf_migration"
 MIABIS_CROSSWALK_PATH = CROSSWALK_DIR / "miabis_crosswalk.json"
 BBMRI_CROSSWALK_PATH = CROSSWALK_DIR / "bbmri_crosswalk.json"
 

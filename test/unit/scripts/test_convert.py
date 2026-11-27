@@ -4,8 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.asf_migration.convert import main
-from tools.asf_migration.parity.compare import (
+from scripts.asf_migration.convert import main
+from scripts.asf_migration.parity.compare import (
     condition_key,
     condition_view,
     index_by,
@@ -14,7 +14,7 @@ from tools.asf_migration.parity.compare import (
     specimen_key,
     specimen_view,
 )
-from test.unit.tools.asf_migration_test_support import (
+from test.unit.scripts.asf_migration_test_support import (
     BASE_MAPPING,
     CONFIG_DIR,
     EDGE_DIR,
@@ -149,7 +149,7 @@ class TestTargets(unittest.TestCase):
     def test_generated_bbmri_maps_are_valid(self):
         from model.sample import Sample
         from model.storage_temperature import StorageTemperature
-        from tools.asf_migration import bbmri_constants
+        from scripts.asf_migration import bbmri_constants
         from util.enums_util import parse_storage_temp_from_code
 
         with tempfile.TemporaryDirectory() as output_dir:

@@ -6,7 +6,7 @@ writes are exactly the ones the module would upload to Blaze -- only without a
 running FHIR server. It:
 
 1. points the module's :class:`~util.config.ConfigLoader` at the config produced
-   by ``tools.asf_migration.convert``,
+   by ``scripts.asf_migration.convert``,
 2. reads the synthetic CSV with the module's own repositories,
 3. serialises the bbmri.de ``Sample``/``SampleDonor``/``Condition`` models,
 4. writes a single bundle JSON for the comparison step.
@@ -70,7 +70,7 @@ def build_entries(module_config_path, data_dir: str, custodian_id: str) -> list[
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--module-config", required=True,
-                        help="shared_config.json produced by tools.asf_migration.convert")
+                        help="shared_config.json produced by scripts.asf_migration.convert")
     parser.add_argument("--data-dir", required=True,
                         help="Directory holding records.csv")
     parser.add_argument("--custodian-id", required=True,

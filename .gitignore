@@ -20,8 +20,8 @@
 *.rar
 
 *.env
-!tools/asf_migration/parity/sites/*/site.env
-tools/asf_migration/parity/sites/local-*/
+!test/asf_parity_sites/*/site.env
+test/asf_parity_sites/local-*/
 
 # virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
 hs_err_pid*

@@ -76,6 +76,6 @@ compose*.yaml
 Dockerfile*
 Makefile
 
-# Local-only migration parity harness (synthetic datasets, run scripts, own Dockerfiles);
+# Local-only migration parity harness (run scripts, own Dockerfiles; its synthetic sites are under test/);
 # the converter itself stays packaged.
-tools/asf_migration/parity
+scripts/asf_migration/parity

@@ -2,7 +2,7 @@
 
 Usage::
 
-    python -m tools.asf_migration.convert \
+    python -m scripts.asf_migration.convert \
         --mapping-config /path/to/mapping_config.yml \
         --biobank-config /path/to/biobank_config.yaml \
         --output-dir ./out \
@@ -19,8 +19,8 @@ import json
 import sys
 from pathlib import Path
 
-from tools.asf_migration.asf_config import AsfBiobankConfig, AsfMappingConfig, Crosswalk
-from tools.asf_migration.generators import (
+from scripts.asf_migration.asf_config import AsfBiobankConfig, AsfMappingConfig, Crosswalk
+from scripts.asf_migration.generators import (
     ConversionReport,
     build_bbmri_material_type_map,
     build_bbmri_storage_temperature_map,

@@ -1,5 +1,5 @@
 {
-  "_comment": "ASF MIABIS-CDM value -> MIABIS-on-FHIR code crosswalk used by tools/asf_migration. Edit this file to change how site values are translated; the converter validates every target against miabis-on-fhir==1.4.0 and reports anything invalid.",
+  "_comment": "ASF MIABIS-CDM value -> MIABIS-on-FHIR code crosswalk used by scripts/asf_migration. Edit this file to change how site values are translated; the converter validates every target against miabis-on-fhir==1.4.0 and reports anything invalid.",
   "material_type": {
     "Any": "Other",
     "Buffy Coat": "PBMC",

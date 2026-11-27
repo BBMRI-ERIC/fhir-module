@@ -24,8 +24,8 @@ jobs:
       - name: Build a-small-fire image
         uses: docker/build-push-action@0565240e2d4ab88bba5387d719585280857ece09 # v4
         with:
-          context: tools/asf_migration/parity
-          file: tools/asf_migration/parity/Dockerfile.asf
+          context: scripts/asf_migration/parity
+          file: scripts/asf_migration/parity/Dockerfile.asf
           tags: fhir-module-asf-parity:latest
           build-args: |
             ASF_REF=${{ env.ASF_REF }}
@@ -37,14 +37,14 @@ jobs:
         uses: docker/build-push-action@0565240e2d4ab88bba5387d719585280857ece09 # v4
         with:
           context: .
-          file: tools/asf_migration/parity/Dockerfile.module
+          file: scripts/asf_migration/parity/Dockerfile.module
           tags: fhir-module-parity:latest
           load: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Run parity harness
-        run: bash tools/asf_migration/parity/run_parity.sh
+        run: bash scripts/asf_migration/parity/run_parity.sh
 
       - name: Upload parity artifacts
         if: always()
@@ -52,7 +52,7 @@ jobs:
         with:
           name: parity-build
           path: |
-            tools/asf_migration/parity/build/summary.txt
-            tools/asf_migration/parity/build/**
+            scripts/asf_migration/parity/build/summary.txt
+            scripts/asf_migration/parity/build/**
           if-no-files-found: warn
           retention-days: 7
