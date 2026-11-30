@@ -134,12 +134,6 @@ keeps the first too and reports the collision (a warning, or an error under `--s
   ASF puts every sample into its collection. List every material-type value that occurs in the data;
   the report names the values that are covered. A site with no `MATERIAL_TYPE` column or no
   `MATERIAL_TYPE` value mappings is reported as an error.
-- **"Other" material types are not searchable by sample type.** The MIABIS crosswalk maps ASF's
-  `Other` to the MIABIS-on-FHIR code `Other`, which is
-  the closest valid code. focus's MIABIS flavour maps `Other` to `Unknown` in the sample-type
-  stratifier, and no Lens filter selects `Unknown`. A migrated site's "Other" samples therefore move
-  from `liquid-other` (a-small-fire, bbmri.de) to `Unknown`: no sample-type filter finds them, but
-  they still count in unfiltered totals.
 - **Gender.** The module parses donor gender directly from the input column (single-character
   `M`/`F`/`O`/`U`, or enum names such as `male`/`female`/`other`/`unknown`) and, unlike ASF, has no
   gender value map. If a site's `value_mappings.SEX` contains values the module cannot parse (for
@@ -150,7 +144,6 @@ keeps the first too and reports the collision (a warning, or an error under `--s
   `use_and_access_conditions`. The value is therefore ignored by the current repository.
 - **A single collection only.** ASF has one collection (`COLLECTION_DIRECTORY_ID`), so every sample is
   assigned to it. The module's per-row collection support is not exercised; if you need it, edit
-  `type_to_collection_map.json` (and `default_sample_collection.json`) by hand after migrating.
   `type_to_collection_map.json` (and `default_sample_collection.json`) by hand after migrating.
 - **`Other`, `Any`, `Not available` and `Pathogen` have no searchable MIABIS sample type.** All four map
   to the MIABIS sample type `Other`, which is the honest target; mapping them to a specific code such as
