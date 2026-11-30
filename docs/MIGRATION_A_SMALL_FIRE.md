@@ -57,13 +57,20 @@ Other options:
   [`scripts/asf_migration/miabis_crosswalk.json`](../scripts/asf_migration/miabis_crosswalk.json)).
 - `--bbmri-crosswalk` points at an alternative bbmri.de value crosswalk (defaults to
   [`scripts/asf_migration/bbmri_crosswalk.json`](../scripts/asf_migration/bbmri_crosswalk.json)).
-- `--strict` turns unmapped or invalid values into errors and skips writing the config files, so a bad
-  mapping cannot silently reach the module. This also covers the cases the module cannot represent
-  exactly like ASF: a mapped `DIAGNOSIS2`, an unparseable gender value, and a local value mapped to two
-  different CDM values.
+- `--config-root` sets the directory in which the module will see the generated files (for example a
+  directory inside its container). `shared_config.json` then points at `<config-root>/<file>`. Without
+  it, `shared_config.json` contains plain file names, which the module resolves against its `util/`
+  directory (`/opt/fhir-module/util` in the image); see [Deploying the result](#deploying-the-result).
+- `--strict` also turns unmapped or invalid values into errors, and skips writing the config files when
+  there are errors, so a bad mapping cannot silently reach the module. This also covers the cases the
+  module cannot represent exactly like ASF: a mapped `DIAGNOSIS2`, an unparseable gender value, and a
+  local value mapped to two different CDM values.
 - `--csv-separator` / `--records-file-type` are copied into `shared_config.json`.
 
-Exit codes: `0` success, `1` fatal (e.g. missing input file), `2` strict mode with errors.
+Exit codes: `0` success, `1` fatal (e.g. missing input file), `2` the conversion found errors (for
+example a missing `PATIENT_ID`, `SAMPLE_ID`, `MATERIAL_TYPE` or collection id). Without `--strict` the
+files are still written in that case, but the configuration will not work as is; read
+`conversion_report.md` before deploying it.
 
 ## Field mapping
 
@@ -94,7 +101,9 @@ ASF's `value_mappings` are inverted (ASF maps *CDM value -> local value*, the mo
   codes. It deliberately uses `TissueFixed` for `Tissue (paraffin preserved)` / `Tissue (stained
   sections/slides)` and `ImmortalizedCellLine` for `Cell lines`, because `miabis-on-fhir==1.4.0` defines
   **no FFPE-specific or generic `Cells` sample material type** (`TissueFFPE` is a collection-level code;
-  valid alternatives are `CancerCellLine`, `PrimaryCells`, `BuffyCoat`, ...). Every target is validated
+  valid alternatives are `CancerCellLine`, `PrimaryCells`, ...). `Buffy Coat` uses `BuffyCoat`, not
+  `PBMC`, because focus's MIABIS flavour maps the Lens code `buffy-coat` to `BuffyCoat`, so both
+  representations of a site land in the same Lens category. Every target is validated
   against the MIABIS code sets in [`miabis_constants.py`](../scripts/asf_migration/miabis_constants.py);
   an invalid target is reported and (unless `--strict`) falls back to `Other`.
 - [**`bbmri_crosswalk.json`**](../scripts/asf_migration/bbmri_crosswalk.json) produces bbmri.de codes.
@@ -102,7 +111,8 @@ ASF's `value_mappings` are inverted (ASF maps *CDM value -> local value*, the mo
   `SampleMaterialType` codes ASF did (`dna`, `tissue-ffpe`, `whole-blood`, ...). Targets are validated
   against [`bbmri_constants.py`](../scripts/asf_migration/bbmri_constants.py), falling back to `unknown`.
 
-Collection-level `material_types` are derived from the MIABIS sample-level codes actually used.
+Collection-level `material_types` are derived from the MIABIS sample-level codes actually used, also
+when only the bbmri.de representation is generated (`--targets bbmri`).
 
 If one local value is listed under two different CDM values, ASF keeps the first one; the inverted map
 keeps the first too and reports the collision (a warning, or an error under `--strict`).
@@ -118,7 +128,12 @@ keeps the first too and reports the collision (a warning, or an error under `--s
   representation.
 - **Values not seen in the config.** `type_to_collection_map.json` and the value maps are built from
   `value_mappings`; if a CSV contains values that are not listed there they will be unmapped at
-  runtime.
+  runtime. For material types this has a further consequence: the module assigns a sample to the
+  collection by its material-type value, so **a sample whose material type is not listed in
+  `value_mappings.MATERIAL_TYPE` is uploaded without a custodian and without a collection**, whereas
+  ASF puts every sample into its collection. List every material-type value that occurs in the data;
+  the report names the values that are covered. A site with no `MATERIAL_TYPE` column or no
+  `MATERIAL_TYPE` value mappings is reported as an error.
 - **Gender.** The module parses donor gender directly from the input column (single-character
   `M`/`F`/`O`/`U`, or enum names such as `male`/`female`/`other`/`unknown`) and, unlike ASF, has no
   gender value map. If a site's `value_mappings.SEX` contains values the module cannot parse (for
@@ -134,9 +149,13 @@ keeps the first too and reports the collision (a warning, or an error under `--s
 ## Deploying the result
 
 1. Generate (or copy) a config directory per site, e.g. `./site_configs/IT_1234`.
-2. Point the module at it, either with the environment variable
-   `PARSING_MAP_PATH=.../parsing_map.json` and friends, or by using the generated `shared_config.json`
-   as described in [DEPLOYMENT.md](DEPLOYMENT.md).
+2. Make the files visible to the module, and make sure the paths in `shared_config.json` are valid
+   where the module runs, not where the converter ran:
+   - by default `shared_config.json` uses plain file names, which the module resolves against its
+     `util/` directory, so mount the generated files into `/opt/fhir-module/util/` next to
+     `shared_config.json` (see [DEPLOYMENT.md](DEPLOYMENT.md));
+   - or mount the directory somewhere else, e.g. `/opt/site-config`, and generate with
+     `--config-root /opt/site-config`.
 3. Export each site's data as CSV (the module reads CSV, XML and JSON; ASF sites already export CSV)
    with the same separator as `--csv-separator`.
 4. Enable the representation(s) you generated -- the bbmri.de path is the default, and the MIABIS path

@@ -21,6 +21,9 @@ import yaml
 # ASF uses "/" (and sometimes empty strings) to mean "this field is not mapped".
 ABSENT_MARKERS = {None, "", "/", " "}
 
+# The contact fields the converter reads; they decide which contact block (CONTACT_/DIRECTOR_) is used.
+CONTACT_FIELDS = ("GIVEN_NAME", "FAMILY_NAME", "EMAIL")
+
 
 def _clean(value: Any) -> Any:
     """Return ``None`` for ASF's "not mapped" markers, otherwise the value."""
@@ -104,13 +107,19 @@ class AsfBiobankConfig:
         value = _first(self.raw.get(key))
         return default if value is None else value
 
-    def get_contact_field(self, base: str) -> Any:
-        """Prefer the research-contact block, fall back to the director block."""
+    def contact_prefix(self) -> str:
+        """Prefer the research-contact block, fall back to the director block.
+
+        The block is chosen once, so every contact field comes from the same person: CONTACT_ is
+        used if any of its name/email fields is set, otherwise DIRECTOR_.
+        """
         for prefix in ("CONTACT_", "DIRECTOR_"):
-            value = self.first(prefix + base)
-            if value is not None:
-                return value
-        return None
+            if any(self.first(prefix + base) is not None for base in CONTACT_FIELDS):
+                return prefix
+        return "CONTACT_"
+
+    def get_contact_field(self, base: str) -> Any:
+        return self.first(self.contact_prefix() + base)
 
 
 @dataclass

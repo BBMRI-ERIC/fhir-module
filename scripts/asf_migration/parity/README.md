@@ -120,16 +120,22 @@ cannot read.
 1. **Migrate the config** — `python -m scripts.asf_migration.convert` reads the two
    config files in `test/asf_parity_sites/<site>/` and writes `build/<site>/module_config/`
    (parsing map, value maps for both MIABIS and bbmri.de, `shared_config.json`,
-   ...). `site.env` controls the separator, file type and any extra flags.
+   ...), with `--config-root` set to that directory's path inside the container
+   so the paths in `shared_config.json` resolve there. `site.env` controls the separator, file type and any extra flags.
 2. **Run a-small-fire** — `run_asf.sh` builds the a-small-fire image on first use,
    then converts `records.csv` into an XLSX (so both tools read identical data)
    and runs ASF over it. Output lands in `build/<site>/asf_fhir/`.
 3. **Run the module** — `run_module.py` points the module's `ConfigLoader` at
    the migrated `shared_config.json`, reads the same rows with the module's own
    CSV repositories, and serialises the bbmri.de `Patient`/`Condition`/`Specimen`
-   models to `build/<site>/module_fhir/resources.json`. Every Specimen's
-   custodian is the collection's `COLLECTION_ID` (`--custodian-id`). No Blaze
-   server is involved.
+   models to `build/<site>/module_fhir/resources.json`. Like the real upload,
+   a Specimen's custodian comes from the collection the generated
+   `type_to_collection_map.json` assigns it to: samples assigned to the
+   collection get the collection's `COLLECTION_ID` (`--custodian-id`, which
+   stands in for the FHIR id of its Organization), and samples the map does
+   not cover get no custodian, so a gap in the map shows up as a custodian
+   difference. As in the real sync, each (patient, ICD-10 code) yields one
+   Condition. No Blaze server is involved.
 4. **Compare** — `compare.py` projects both sides onto a small comparable shape
    and reports differences.
 

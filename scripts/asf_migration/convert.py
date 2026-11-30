@@ -7,7 +7,9 @@ Usage::
         --biobank-config /path/to/biobank_config.yaml \
         --output-dir ./out \
         [--collection-id ID] [--targets both|miabis|bbmri] \
-        [--strict] [--csv-separator ';']
+        [--config-root DIR] [--strict] [--csv-separator ';']
+
+Exit codes: 0 success, 1 fatal (e.g. missing input file), 2 the conversion found errors.
 
 The tool reads ASF's ``mapping_config.yml`` and ``biobank_config.yaml`` and writes the JSON
 configuration files the FHIR Module expects, plus a machine- and human-readable report.
@@ -74,8 +76,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--records-file-type", default="csv", help="RECORDS_FILE_TYPE for shared_config.json")
     parser.add_argument("--csv-separator", default=";", help="CSV_SEPARATOR for shared_config.json")
     parser.add_argument("--site-name", help="Label used in the report")
+    parser.add_argument("--config-root",
+                        help="Directory where the module will see the generated files (e.g. inside its "
+                             "container); shared_config.json then uses <config-root>/<file>. By default "
+                             "it uses plain file names, resolved against the module's util/ directory.")
     parser.add_argument("--strict", action="store_true",
-                        help="Treat unmapped or invalid values as errors and do not write config files.")
+                        help="Also treat unmapped or invalid values as errors, and do not write config "
+                             "files when there are errors.")
     parser.add_argument("--quiet", action="store_true", help="Do not print the report to stdout")
     return parser
 
@@ -98,7 +105,6 @@ def run(args: argparse.Namespace) -> int:
     type_to_collection_map = build_type_to_collection_map(mapping_config, collection_id, report)
     biobank = build_biobank(biobank_config, report)
 
-    miabis_material_type_map = {}
     generated = {
         "parsing_map.json": parsing_map,
         "type_to_collection_map.json": type_to_collection_map,
@@ -109,6 +115,11 @@ def run(args: argparse.Namespace) -> int:
         generated["miabis_material_type_map.json"] = miabis_material_type_map
         generated["miabis_storage_temp_map.json"] = build_miabis_storage_temperature_map(
             mapping_config, crosswalk, report, args.strict)
+    else:
+        # The collection's material_types are MIABIS collection codes whatever the target, so
+        # derive them from the MIABIS crosswalk anyway. Its findings are not reported, because
+        # no MIABIS map is written.
+        miabis_material_type_map = build_miabis_material_type_map(mapping_config, crosswalk, ConversionReport())
     if generate_bbmri:
         generated["material_type_map.json"] = build_bbmri_material_type_map(
             mapping_config, crosswalk, report, args.strict)
@@ -118,8 +129,8 @@ def run(args: argparse.Namespace) -> int:
     collection_material_types = derive_collection_material_types(miabis_material_type_map)
     collections = build_collections(biobank_config, collection_material_types, report,
                                     identifier=collection_id)
-    shared_config = build_shared_config(args.output_dir, report, args.records_file_type, args.csv_separator,
-                                        args.targets)
+    shared_config = build_shared_config(report, args.records_file_type, args.csv_separator,
+                                        args.targets, args.config_root)
     generated["default_sample_collection.json"] = collections
     generated["shared_config.json"] = shared_config
 
@@ -140,10 +151,11 @@ def run(args: argparse.Namespace) -> int:
     if not args.quiet:
         print(report.to_markdown())
 
-    if args.strict and report.has_errors:
-        return 2
     if report.has_errors:
-        print(f"Completed with {len(report.errors)} error(s); see conversion_report.md.", file=sys.stderr)
+        written = "" if args.strict else " The configuration was written but will not work as is."
+        print(f"Completed with {len(report.errors)} error(s); see conversion_report.md.{written}",
+              file=sys.stderr)
+        return 2
     return 0
 
 

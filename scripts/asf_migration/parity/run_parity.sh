@@ -135,6 +135,7 @@ for SITE in "${SITES[@]}"; do
         --mapping-config "/sites/$SITE/mapping_config.yml"
         --biobank-config "/sites/$SITE/biobank_config.yaml"
         --output-dir "$CP/build/$SITE/module_config"
+        --config-root "$CP/build/$SITE/module_config"
         --csv-separator "$CSV_SEPARATOR")
     [ -n "${RECORDS_FILE_TYPE:-}" ] && CONVERT_CMD+=(--records-file-type "$RECORDS_FILE_TYPE")
     # shellcheck disable=SC2206

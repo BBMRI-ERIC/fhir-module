@@ -7,7 +7,6 @@ placeholder fields so the caller can present a single migration summary.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 from scripts.asf_migration import bbmri_constants, miabis_constants
@@ -190,7 +189,7 @@ def _resolve_crosswalk_target(crosswalk: dict, cdm_value: str, valid_codes: list
         return fallback
     if target not in valid_codes:
         report.problem(
-            f"Crosswalk {kind} '{cdm_value}' -> '{target}' is not a valid MIABIS value; using "
+            f"Crosswalk {kind} '{cdm_value}' -> '{target}' is not a valid {kind} code; using "
             f"'{fallback}'. Valid codes: {', '.join(sorted(valid_codes))}",
             strict,
         )
@@ -282,11 +281,32 @@ def build_type_to_collection_map(mapping: AsfMappingConfig, collection_id: str |
 
     ``a small fire`` assigns every sample to the one collection named by
     ``COLLECTION_DIRECTORY_ID``, so every input material-type value maps to that same id.
+
+    The module looks each sample's collection up by its material-type value, so a value that is
+    not a key of this map leaves the sample without a collection (no custodian, no MIABIS
+    collection). ASF never does that, so a map that cannot cover the data is an error.
     """
     if not collection_id:
         report.error("A collection identifier is required "
                      "(ASF COLLECTION_DIRECTORY_ID or --collection-id).")
-    return {value: collection_id for value in mapping.local_values_for("MATERIAL_TYPE")}
+    local_values = mapping.local_values_for("MATERIAL_TYPE")
+    if mapping.local_column("MATERIAL_TYPE") is None:
+        report.error(
+            "ASF field 'MATERIAL_TYPE' has no input column. The module assigns samples to the "
+            "collection by their material-type value, so no sample would be assigned to a "
+            "collection (no custodian, no MIABIS collection). Map MATERIAL_TYPE in field_mappings.")
+    elif not local_values:
+        report.error(
+            "value_mappings.MATERIAL_TYPE is empty. The module assigns samples to the collection "
+            "by their material-type value, so no sample would be assigned to a collection (no "
+            "custodian, no MIABIS collection). List every material-type value used in the data.")
+    else:
+        report.note(
+            "Only the material-type values listed in value_mappings.MATERIAL_TYPE are assigned to "
+            f"the collection ({', '.join(repr(value) for value in local_values)}). A sample with any "
+            "other value is uploaded without a collection, unlike ASF, so list every value that "
+            "occurs in the data.")
+    return {value: collection_id for value in local_values}
 
 
 def derive_collection_material_types(material_type_map: dict) -> list[str]:
@@ -369,17 +389,33 @@ def build_collections(config: AsfBiobankConfig, material_types: list[str], repor
     return [build_collection(config, material_types, report, identifier=primary_id)]
 
 
-def build_shared_config(output_dir: str | Path, report: ConversionReport, records_file_type: str = "csv",
-                        csv_separator: str = ";", targets: str = "both") -> dict:
-    """Build ``shared_config.json`` with absolute paths to the generated files.
+def build_shared_config(report: ConversionReport, records_file_type: str = "csv",
+                        csv_separator: str = ";", targets: str = "both",
+                        config_root: str | None = None) -> dict:
+    """Build ``shared_config.json`` pointing at the generated files.
+
+    Without ``config_root`` the paths are plain file names, which the module's ``ConfigLoader``
+    resolves against its own ``util/`` directory (where ``shared_config.json`` is mounted). With
+    ``config_root`` they are ``<config_root>/<file>``: the directory the files will have where the
+    module runs (e.g. inside its container), not where the converter ran.
 
     ``targets`` is one of ``both``, ``miabis`` or ``bbmri`` and controls which value-map paths are
     written. The parsing/collection/biobank paths are shared by both representations.
     """
-    output_dir = Path(output_dir)
+    if config_root:
+        # Joined with "/" on purpose: the root is a path on the module's (Linux) host or container,
+        # which may differ from the machine running the converter.
+        root = config_root.rstrip("/\\")
+        report.note(f"shared_config.json points at the generated files under '{root}/'.")
+    else:
+        root = None
+        report.note(
+            "shared_config.json uses plain file names, which the module resolves against its util/ "
+            "directory (/opt/fhir-module/util in the image). Mount the generated files there next "
+            "to shared_config.json, or rerun with --config-root <directory where the module sees them>.")
 
     def generated(name: str) -> str:
-        return str((output_dir / name).resolve())
+        return f"{root}/{name}" if root else name
 
     shared_config = {
         "RECORDS_FILE_TYPE": records_file_type,

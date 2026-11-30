@@ -108,22 +108,25 @@ def condition_key(resource):
 
 
 def index_by(resources, resource_type, key_fn, detect_dups=False):
+    """Index ``resources`` of ``resource_type`` by ``key_fn``.
+
+    Without ``detect_dups`` the first resource for a key wins and a dict is returned. With
+    ``detect_dups`` the result is ``(index, duplicate_keys)``: a key seen more than once maps to
+    ``None`` (it cannot be compared) and is listed in ``duplicate_keys``.
+    """
     index = {}
-    duplicates = 0
+    duplicate_keys = set()
     for resource in resources:
         if resource.get("resourceType") != resource_type:
             continue
         key = key_fn(resource)
         if key in index:
-            duplicates += 1
+            duplicate_keys.add(key)
             if detect_dups:
                 index[key] = None
-            # if not detecting dups, silently overwrite? keep old behavior? no wait - original overwrote silently
-            # but we need to detect. For backward compat with existing code that expects single values, better to track separately
-            continue  # don't overwrite - but we need to know there was dup; easier to use different approach
-        else:
-            index[key] = resource
-    return (index, duplicates) if detect_dups else index
+            continue
+        index[key] = resource
+    return (index, duplicate_keys) if detect_dups else index
 
 
 def field_diffs(expected, actual):
@@ -132,26 +135,32 @@ def field_diffs(expected, actual):
 
 
 def compare_collection(asf_index, module_index, view_fn):
-    # Unpack if tuple (index, duplicates)
-    asf_duplicates = 0
-    mod_duplicates = 0
-    if isinstance(asf_index, tuple):
-        asf_index, asf_duplicates = asf_index
-        module_index, mod_duplicates = module_index if isinstance(module_index, tuple) else (module_index, 0)
+    """Compare two indexes key by key; each key counts at most once as a failure.
+
+    Either index may be a plain dict or the ``(index, duplicate_keys)`` pair returned by
+    ``index_by(..., detect_dups=True)``; a duplicated key is a failure, because it is ambiguous.
+    """
+    asf_index, asf_duplicates = asf_index if isinstance(asf_index, tuple) else (asf_index, set())
+    module_index, module_duplicates = (module_index if isinstance(module_index, tuple)
+                                       else (module_index, set()))
     keys = sorted(set(asf_index) | set(module_index), key=str)
     failures = 0
     lines = []
 
-    if asf_duplicates or mod_duplicates:
-        failures += (asf_duplicates + mod_duplicates)
-        lines.append(f"  [ERROR] Duplicate keys detected: asf_duplicates={asf_duplicates} module_duplicates={mod_duplicates}")
     for key in keys:
-        if key not in asf_index or asf_index[key] is None:
-            lines.append(f"  {key}: only in module or ambiguous (duplicate)")
+        duplicated_in = [side for side, duplicates in (("a-small-fire", asf_duplicates),
+                                                       ("module", module_duplicates))
+                         if key in duplicates]
+        if duplicated_in:
+            lines.append(f"  {key}: duplicate in {' and '.join(duplicated_in)}")
             failures += 1
             continue
-        if key not in module_index or module_index[key] is None:
-            lines.append(f"  {key}: only in a-small-fire or ambiguous (duplicate)")
+        if key not in asf_index:
+            lines.append(f"  {key}: only in module")
+            failures += 1
+            continue
+        if key not in module_index:
+            lines.append(f"  {key}: only in a-small-fire")
             failures += 1
             continue
         diffs = field_diffs(view_fn(asf_index[key]), view_fn(module_index[key]))

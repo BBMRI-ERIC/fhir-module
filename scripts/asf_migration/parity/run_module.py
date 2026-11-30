@@ -48,19 +48,34 @@ def build_entries(module_config_path, data_dir: str, custodian_id: str) -> list[
     sample_repository = factory.create_sample_repository()
     condition_repository = factory.create_condition_repository()
 
+    # The real upload (blaze_service.__upload_sample) looks up the Organization whose identifier
+    # is sample.sample_collection_id and uses its FHIR id as custodian, or sets no custodian when
+    # there is none. Here the only Organizations are the generated collections, and
+    # ``custodian_id`` stands in for the FHIR id the collection's Organization would get.
+    with open(config_module._config.get("SAMPLE_COLLECTIONS_PATH"), encoding="utf-8") as handle:
+        collection_ids = {collection.get("identifier") for collection in json.load(handle)}
+
     entries = []
     for donor in donor_repository.get_all():
         patient = donor.to_fhir()
         patient.id = donor.identifier
         entries.append({"resource": patient.as_json()})
 
+    # One Condition per (patient, ICD-10 code), as the real sync skips a Condition the patient
+    # already has (blaze_service.patient_has_condition); the repository yields one per row.
+    seen_conditions = set()
     for condition in condition_repository.get_all():
+        key = (condition.patient_id, condition.icd_10_code)
+        if key in seen_conditions:
+            continue
+        seen_conditions.add(key)
         fhir_condition = condition.to_fhir(subject_id=condition.patient_id)
         fhir_condition.id = f"{condition.patient_id}-{condition.icd_10_code}"
         entries.append({"resource": fhir_condition.as_json()})
 
     for sample in sample_repository.get_all():
-        specimen = sample.to_fhir(subject_id=sample.donor_id, custodian_id=custodian_id)
+        sample_custodian = custodian_id if sample.sample_collection_id in collection_ids else None
+        specimen = sample.to_fhir(subject_id=sample.donor_id, custodian_id=sample_custodian)
         specimen.id = sample.identifier
         entries.append({"resource": specimen.as_json()})
 
@@ -74,7 +89,8 @@ def main() -> None:
     parser.add_argument("--data-dir", required=True,
                         help="Directory holding records.csv")
     parser.add_argument("--custodian-id", required=True,
-                        help="Organization id used as the Specimen custodian "
+                        help="FHIR id of the collection's Organization, used as the custodian of "
+                             "samples the generated type_to_collection map assigns to the collection "
                              "(a-small-fire uses the collection's COLLECTION_ID)")
     parser.add_argument("--output", required=True,
                         help="Where to write the generated bundle JSON")
