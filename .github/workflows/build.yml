@@ -313,6 +313,8 @@ jobs:
     name: Publish docker image
     needs: [system-test, system-test-csv, system-test-json, test-ui]
     runs-on: ubuntu-latest
+    env:
+      PUSH_IMAGE: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
     steps:
       - name: Check out Git repository
@@ -325,6 +327,7 @@ jobs:
         uses: docker/setup-buildx-action@f95db51fddba0c2d1ec667646a06c2ce06100226 # v2
 
       - name: Login to GitHub Container Registry
+        if: env.PUSH_IMAGE == 'true'
         uses: docker/login-action@343f7c4344506bcbf9b4de18042ae17996df046d # v2
         with:
           registry: ghcr.io
@@ -350,7 +353,7 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
-          push: true
+          push: ${{ env.PUSH_IMAGE == 'true' }}
           tags: ${{ steps.docker-meta.outputs.tags }}
           labels: ${{ steps.docker-meta.outputs.labels }}
           cache-from: type=gha
