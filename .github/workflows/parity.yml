@@ -30,8 +30,8 @@ jobs:
           build-args: |
             ASF_REF=${{ env.ASF_REF }}
           load: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=asf
+          cache-to: type=gha,mode=max,scope=asf
 
       - name: Build module image
         uses: docker/build-push-action@0565240e2d4ab88bba5387d719585280857ece09 # v4
@@ -40,8 +40,8 @@ jobs:
           file: scripts/asf_migration/parity/Dockerfile.module
           tags: fhir-module-parity:latest
           load: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=module
+          cache-to: type=gha,mode=max,scope=module
 
       - name: Run parity harness
         run: bash scripts/asf_migration/parity/run_parity.sh

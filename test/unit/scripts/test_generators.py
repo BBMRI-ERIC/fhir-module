@@ -127,6 +127,15 @@ class TestValueMaps(unittest.TestCase):
         self.assertEqual(material_map["DNA"], "Other")
         self.assertTrue(report.has_errors)
 
+    def test_invalid_crosswalk_message_names_the_representation(self):
+        mapping = AsfMappingConfig(value_mappings={"MATERIAL_TYPE": {"DNA": ["DNA"]}})
+        crosswalk = Crosswalk(bbmri_material_type={"DNA": "NotARealCode"})
+        report = ConversionReport()
+        build_bbmri_material_type_map(mapping, crosswalk, report)
+        self.assertTrue(any("not a valid bbmri.de material type code" in warning
+                            for warning in report.warnings), report.warnings)
+        self.assertFalse(any("MIABIS" in warning for warning in report.warnings))
+
     def test_local_value_mapped_to_two_cdm_values_keeps_the_first(self):
         mapping = AsfMappingConfig(
             value_mappings={"MATERIAL_TYPE": {"DNA": ["SHARED"], "RNA": ["SHARED"]}})
