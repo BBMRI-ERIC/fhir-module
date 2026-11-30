@@ -151,6 +151,14 @@ keeps the first too and reports the collision (a warning, or an error under `--s
 - **A single collection only.** ASF has one collection (`COLLECTION_DIRECTORY_ID`), so every sample is
   assigned to it. The module's per-row collection support is not exercised; if you need it, edit
   `type_to_collection_map.json` (and `default_sample_collection.json`) by hand after migrating.
+  `type_to_collection_map.json` (and `default_sample_collection.json`) by hand after migrating.
+- **`Other`, `Any`, `Not available` and `Pathogen` have no searchable MIABIS sample type.** All four map
+  to the MIABIS sample type `Other`, which is the honest target; mapping them to a specific code such as
+  `LiquidBiopsy` would write wrong data. focus's MIABIS flavour has no Lens category for `Other`: its
+  sample-type stratifier reports these samples as `Unknown` and no sample-type filter selects them,
+  although they still count in unfiltered totals. For `Other` this is a visible change, because the
+  bbmri.de representation (like ASF) puts those samples under `liquid-other`. Closing the gap needs a
+  Lens sample-type category for "other".
 
 ## Deploying the result
 
